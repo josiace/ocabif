@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load ocabif %}
+{% block content %}
+<nav class="bascule" aria-label="Mon espace">
+  <a href="{% url 'annonces:mes_annonces' %}">Mes annonces</a>
+  <a class="actif" href="{% url 'demandes:mes_demandes' %}" aria-current="page">Mes recherches</a>
+</nav>
+<div class="titre-ligne"><h1>Mes recherches</h1><a class="btn btn-accent" href="{% url 'demandes:creer' %}">+ Nouvelle recherche</a></div>
+
+{% if demandes %}
+<ul class="liste-gestion">
+  {% for demande in demandes %}
+  <li class="gestion-ligne">
+    <div class="gestion-infos">
+      <strong><a href="{{ demande.get_absolute_url }}">{{ demande.titre }}</a></strong>
+      {% if demande.statut == 'suspendue' %}<span class="badge badge-suspendue">Suspendue</span>
+      {% elif demande.statut == 'trouvee' %}<span class="badge badge-ok">Trouvé</span>
+      {% elif demande.est_expiree %}<span class="badge badge-warning">Expirée</span>
+      {% else %}<span class="badge badge-publiee">En cours</span>{% endif %}<br>
+      <span class="discret">{{ demande.budget_max|fcfa|default:"Budget à discuter" }} · {{ demande.propositions.all|length }} proposition{{ demande.propositions.all|length|pluralize }}{% if demande.est_active %} · expire le {{ demande.expire_le|date:"j F" }}{% endif %}</span>
+    </div>
+    <div class="gestion-actions">
+      {% if demande.statut == 'suspendue' %}<span class="discret">Suspendue par la modération</span>
+      {% else %}
+        {% if demande.est_active %}
+          <a class="btn btn-petit" href="{% url 'demandes:modifier' demande.pk %}">Modifier</a>
+          <form method="post" action="{% url 'demandes:trouvee' demande.pk %}">{% csrf_token %}<button class="btn btn-petit btn-accent" type="submit">J'ai trouvé</button></form>
+        {% else %}
+          <form method="post" action="{% url 'demandes:relancer' demande.pk %}">{% csrf_token %}<button class="btn btn-petit btn-accent" type="submit">Relancer</button></form>
+        {% endif %}
+        <form method="post" action="{% url 'demandes:supprimer' demande.pk %}" data-confirmer="Supprimer cette recherche ?">{% csrf_token %}<button class="btn btn-petit btn-danger" type="submit">Supprimer</button></form>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="vide"><p>Vous n'avez pas encore publié de recherche.</p><p><a class="btn" href="{% url 'demandes:creer' %}">Publier ma première recherche</a></p></div>
+{% endif %}
+{% endblock %}

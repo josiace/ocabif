@@ -1,0 +1,124 @@
+{% load static ocabif pub_tags %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}{{ meta_title|default:SITE_NAME }}{% endblock %}</title>
+  <meta name="description" content="{{ meta_description|default:SITE_TAGLINE }}">
+  <meta name="robots" content="{{ robots|default:'index,follow' }}">
+  {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  <meta name="theme-color" content="#1b1f4a">
+  <link rel="manifest" href="{% url 'pwa:manifeste' %}">
+  <link rel="icon" href="{% static 'icons/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'icons/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ SITE_NAME }}">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta property="og:site_name" content="{{ SITE_NAME }}">
+  <meta property="og:locale" content="fr_ML">
+  <meta property="og:type" content="{{ og_type|default:'website' }}">
+  <meta property="og:title" content="{{ meta_title|default:SITE_NAME }}">
+  <meta property="og:description" content="{{ meta_description|default:SITE_TAGLINE }}">
+  {% if canonical %}<meta property="og:url" content="{{ canonical }}">{% endif %}
+  <meta property="og:image" content="{{ og_image|default:OG_IMAGE_DEFAUT }}">
+  <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="{% static 'fonts/bricolage-grotesque-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'css/ocabif.css' %}">
+  {{ jsonld }}
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+  {% include "partials/icones.html" %}
+  <a class="saut" href="#contenu">Aller au contenu</a>
+
+  <header class="entete">
+    <div class="conteneur entete-grille">
+      <a class="logo" href="{% url 'annonces:accueil' %}" aria-label="{{ SITE_NAME }}, accueil"><span class="logo-marque" aria-hidden="true">O</span>cabif</a>
+
+      <form class="recherche" role="search" action="{% url 'annonces:liste' %}" method="get">
+        {% icone "search" %}
+        <label class="sr" for="q">Rechercher une annonce</label>
+        <input id="q" type="search" name="q" value="{{ request.GET.q }}" placeholder="Livre, blouse, téléphone…" maxlength="80" enterkeyhint="search">
+        <button type="submit">Chercher</button>
+      </form>
+
+      <nav class="nav-bureau" aria-label="Navigation principale">
+        <a class="nav-lien" href="{% url 'demandes:liste' %}">{% icone "search" %} Je cherche</a>
+        <a class="btn btn-accent btn-petit" href="{% url 'annonces:creer' %}">{% icone "plus" %} Vendre</a>
+        {% if user.is_authenticated %}
+          <a class="nav-lien" href="{% url 'messagerie:liste' %}">{% icone "message-circle" %} Messages{% if nb_non_lus %}<span class="pastille" aria-label="{{ nb_non_lus }} non lu(s)">{{ nb_non_lus }}</span>{% endif %}</a>
+          <a class="nav-lien" href="{% url 'annonces:mes_annonces' %}">{% icone "tag" %} Mes annonces</a>
+          <a class="nav-lien" href="{% url 'comptes:mon_compte' %}">{% icone "circle-user" %} Compte</a>
+          {% if user.is_staff %}<a class="nav-lien" href="{% url 'comptes:gestion' %}">{% icone "shield-check" %} Gestion</a>{% endif %}
+          <form class="en-ligne" action="{% url 'comptes:deconnexion' %}" method="post" data-vider-cache>{% csrf_token %}<button class="nav-lien lien-bouton" type="submit">Déconnexion</button></form>
+        {% else %}
+          <a class="nav-lien" href="{% url 'comptes:connexion' %}">Connexion</a>
+          <a class="btn btn-clair btn-petit" href="{% url 'comptes:inscription' %}">Créer un compte</a>
+        {% endif %}
+      </nav>
+      {% if not user.is_authenticated %}<a class="connexion-mobile" href="{% url 'comptes:connexion' %}">Connexion</a>{% endif %}
+    </div>
+  </header>
+
+  {% if user.is_authenticated and not user.profil.peut_agir and not user.profil.suspendu and request.resolver_match.url_name != 'verification' %}
+  <div class="bandeau-verif" role="status">
+    <div class="conteneur">
+      {% icone "shield-check" %}
+      {% if user.profil.telephone_verifie and user.profil.statut_verification == 'en_attente' %}
+        <span><strong>Votre carte est en cours de contrôle.</strong> Réponse sous 24 h en général. Vous pouvez préparer vos annonces en brouillon.</span>
+        <span class="progression" aria-label="2 étapes sur 2 envoyées"><i class="fait"></i><i class="fait"></i></span>
+      {% else %}
+        <span><strong>Vérifiez votre compte</strong> pour publier et écrire aux vendeurs.</span>
+        <span class="progression" aria-hidden="true"><i class="{% if user.profil.telephone_verifie %}fait{% endif %}"></i><i class="{% if user.profil.statut_verification == 'en_attente' or user.profil.statut_verification == 'verifie' %}fait{% endif %}"></i></span>
+        <a href="{% url 'comptes:verification' %}">Continuer</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if messages %}
+  <div class="conteneur" aria-live="polite">
+    {% for message in messages %}<p class="alerte alerte-{{ message.level_tag|default:'info' }}">{{ message }}</p>{% endfor %}
+  </div>
+  {% endif %}
+
+  <main id="contenu" class="conteneur principal">{% block content %}{% endblock %}</main>
+
+  <footer class="pied">
+    <div class="conteneur">
+      {% cartes_pub "bas_de_page" 3 %}
+      <nav class="pied-liens" aria-label="Informations">
+        <a href="{% url 'annonces:securite' %}">Conseils de sécurité</a>
+        <a href="{% url 'annonces:conditions' %}">Conditions d'utilisation</a>
+        <a href="{% url 'annonces:confidentialite' %}">Confidentialité</a>
+        <a href="mailto:{{ CONTACT_EMAIL }}">Contact</a>
+        <button class="lien-bouton" type="button" data-installer hidden>Installer l'application</button>
+      </nav>
+      <p class="pied-note">© {% now "Y" %} {{ SITE_NAME }}. {{ SITE_TAGLINE }}.</p>
+    </div>
+  </footer>
+
+  {% with vue=request.resolver_match.view_name %}
+  <nav class="onglets" aria-label="Navigation mobile">
+    <a class="onglet {% if vue == 'annonces:accueil' %}actif{% endif %}" href="{% url 'annonces:accueil' %}" {% if vue == 'annonces:accueil' %}aria-current="page"{% endif %}>{% icone "house" %}<span>Accueil</span></a>
+    <a class="onglet {% if vue == 'annonces:liste' or vue == 'annonces:categorie' or vue == 'annonces:detail' or vue|slice:':9' == 'demandes:' %}actif{% endif %}" href="{% url 'annonces:liste' %}">{% icone "layout-grid" %}<span>Explorer</span></a>
+    <a class="onglet onglet-vendre" href="{% url 'annonces:creer' %}"><span class="bulle">{% icone "plus" %}</span><span>Vendre</span></a>
+    {% if user.is_authenticated %}
+      <a class="onglet {% if vue|slice:':10' == 'messagerie' %}actif{% endif %}" href="{% url 'messagerie:liste' %}">{% icone "message-circle" %}<span>Messages</span>{% if nb_non_lus %}<span class="pastille">{{ nb_non_lus }}</span>{% endif %}</a>
+      <a class="onglet {% if vue|slice:':7' == 'comptes' or vue == 'annonces:mes_annonces' %}actif{% endif %}" href="{% url 'comptes:mon_compte' %}">{% icone "circle-user" %}<span>Compte</span></a>
+    {% else %}
+      <a class="onglet" href="{% url 'comptes:connexion' %}">{% icone "message-circle" %}<span>Messages</span></a>
+      <a class="onglet {% if vue == 'comptes:connexion' or vue == 'comptes:inscription' %}actif{% endif %}" href="{% url 'comptes:connexion' %}">{% icone "circle-user" %}<span>Connexion</span></a>
+    {% endif %}
+  </nav>
+  {% endwith %}
+
+  {% block barre %}{% endblock %}
+  <script src="{% static 'js/ocabif.js' %}" defer></script>
+  <script src="{% static 'js/pwa.js' %}" data-sw="{% url 'pwa:sw' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

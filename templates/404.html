@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="vide">
+  <h1>Page introuvable</h1>
+  <p>Cette annonce a peut-être été retirée ou l'adresse est incorrecte.</p>
+  <p><a class="btn" href="{% url 'annonces:accueil' %}">Retour à l'accueil</a> <a class="btn btn-secondaire" href="{% url 'annonces:liste' %}">Voir les annonces</a></p>
+</section>
+{% endblock %}

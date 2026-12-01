@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="ariane"><a href="{% url 'comptes:gestion' %}">Gestion</a> › Téléphones</p>
+<h1>Vérifications WhatsApp</h1>
+<p class="discret">Les codes ci-dessous sont générés automatiquement. Ouvrez la conversation WhatsApp du numéro indiqué et transmettez le code au membre. Le code n’est visible que dans cet espace réservé à l’équipe et expire automatiquement.</p>
+<form class="formulaire formulaire-ligne" method="get">
+  <input class="champ" type="search" name="q" value="{{ q }}" placeholder="Numéro, nom ou e-mail" aria-label="Rechercher">
+  <button class="btn btn-secondaire" type="submit">Chercher</button>
+</form>
+<h2>Codes à transmettre ({{ codes|length }})</h2>
+{% for item in codes %}
+<article class="dossier">
+  <div class="dossier-infos">
+    <h2>{{ item.objet.utilisateur.get_full_name }}</h2>
+    <p>{{ item.objet.utilisateur.email }} · {{ item.objet.utilisateur.profil.get_faculte_display }}<br>
+    Téléphone : <strong>{{ item.telephone }}</strong><br>
+    Code à transmettre : <strong class="code-verif">{{ item.code }}</strong><br>
+    <span class="discret">Généré le {{ item.objet.cree_le|date:"j F à H:i" }} · expire dans {{ item.objet.expire_le|timeuntil }}</span></p>
+    {% if item.lien_whatsapp %}<div class="actions"><a class="btn btn-whatsapp" href="{{ item.lien_whatsapp }}" target="_blank" rel="noopener">Ouvrir WhatsApp et envoyer le code</a></div>{% endif %}
+  </div>
+</article>
+{% empty %}<div class="vide"><p>Aucun code en attente de transmission.</p></div>{% endfor %}
+{% if demandes %}
+  <h2>Anciennes demandes à traiter ({{ demandes|length }})</h2>
+  <p class="discret">Cette section conserve le traitement des demandes créées avec l’ancien parcours de vérification.</p>
+  {% for d in demandes %}
+  <article class="dossier">
+    <div class="dossier-infos">
+      <h3>{{ d.code }}</h3>
+      <p><strong>{{ d.utilisateur.get_full_name }}</strong> · {{ d.telephone }}<br><span class="discret">Demandé le {{ d.cree_le|date:"j F à H:i" }} · expire dans {{ d.expire_le|timeuntil }}</span></p>
+      <div class="actions">
+        <form method="post" action="{% url 'comptes:confirmer_telephone' d.pk %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Confirmer l’ancienne demande</button></form>
+        <form method="post" action="{% url 'comptes:refuser_telephone' d.pk %}">{% csrf_token %}<button class="btn btn-danger" type="submit">Refuser</button></form>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+{% endif %}
+{% endblock %}

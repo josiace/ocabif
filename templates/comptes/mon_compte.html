@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load ocabif %}
+{% block content %}
+<h1>Bonjour {{ user.first_name|default:"!" }}</h1>
+
+{% if profil.suspendu %}
+<p class="alerte alerte-error"><strong>Compte suspendu.</strong> {{ profil.motif_suspension }} — vous pouvez consulter le site mais pas publier, contacter ou noter. Écrivez-nous à <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a> pour contester.</p>
+{% elif not profil.est_verifie %}
+<p class="alerte alerte-info">Votre compte n'est pas encore vérifié. <a href="{% url 'comptes:verification' %}">Continuer la vérification</a></p>
+{% endif %}
+
+<section class="tuiles">
+  <a class="tuile" href="{% url 'annonces:mes_annonces' %}"><strong>{{ nb_annonces }}</strong><span>annonce{{ nb_annonces|pluralize }}</span></a>
+  <a class="tuile" href="{% url 'messagerie:liste' %}"><strong>{{ nb_non_lus }}</strong><span>message{{ nb_non_lus|pluralize }} non lu{{ nb_non_lus|pluralize }}</span></a>
+  <div class="tuile"><strong>{% if nb_avis %}{{ moyenne|note_fr }}{% else %}—{% endif %}</strong><span>{{ nb_avis }} avis</span></div>
+  <div class="tuile"><strong>{% if profil.est_verifie %}✔{% else %}…{% endif %}</strong><span>{{ profil.get_statut_verification_display }}</span></div>
+</section>
+
+{% if a_noter %}
+<section>
+  <h2>Avis à donner</h2>
+  <ul class="liste-gestion">
+    {% for vente in a_noter %}
+    <li class="gestion-ligne"><div class="gestion-infos"><strong>{{ vente.annonce.titre }}</strong><br>
+      <span class="discret">avec {% if vente.vendeur_id == user.pk %}{{ vente.acheteur.profil.nom_public }}{% else %}{{ vente.vendeur.profil.nom_public }}{% endif %}</span></div>
+      <div class="gestion-actions"><a class="btn btn-petit btn-accent" href="{% url 'avis:noter' vente.pk %}">Noter</a></div></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section>
+  <h2>Avis reçus</h2>
+  {% for avis in avis_recus %}
+    <article class="avis"><p>{{ avis.etoiles|etoiles }} <strong>{{ avis.auteur.profil.nom_public }}</strong> <span class="discret">· {{ avis.vente.annonce.titre }}</span></p>{% if avis.commentaire %}<p>{{ avis.commentaire }}</p>{% endif %}</article>
+  {% empty %}<p class="discret">Pas encore d'avis. Ils apparaissent après vos premières ventes ou achats.</p>{% endfor %}
+</section>
+
+<form class="en-ligne" action="{% url 'comptes:deconnexion' %}" method="post" data-vider-cache>{% csrf_token %}<button class="btn btn-clair btn-petit" type="submit">Se déconnecter</button></form>
+
+<p class="discret">Compte : {{ user.email }} · {{ profil.telephone }} · {{ profil.get_faculte_display }}</p>
+{% endblock %}

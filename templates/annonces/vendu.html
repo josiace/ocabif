@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Marquer « {{ annonce.titre }} » comme vendu</h1>
+<p>À qui avez-vous vendu cet objet ? Seules les personnes qui vous ont écrit à son sujet apparaissent, afin que chacun puisse noter l'autre après l'échange.</p>
+<form class="formulaire" method="post">
+  {% csrf_token %}
+  <fieldset class="groupe">
+    <legend>Acheteur</legend>
+    {% for conversation in conversations %}
+      <label class="choix"><input type="radio" name="acheteur" value="{{ conversation.acheteur_id }}" required> {{ conversation.acheteur.profil.nom_public }} <span class="discret">— {{ conversation.acheteur.profil.get_faculte_display }}</span></label>
+    {% endfor %}
+    <label class="choix"><input type="radio" name="acheteur" value="ailleurs" required> Vendu ailleurs (hors Ocabif) <span class="discret">— aucun avis possible</span></label>
+  </fieldset>
+  <p class="discret">Les autres personnes qui vous ont écrit seront prévenues que l'objet n'est plus disponible.</p>
+  <div class="actions">
+    <button class="btn btn-accent" type="submit">Confirmer la vente</button>
+    <a class="btn btn-secondaire" href="{% url 'annonces:mes_annonces' %}">Annuler</a>
+  </div>
+</form>
+{% endblock %}

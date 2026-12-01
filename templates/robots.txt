@@ -1,0 +1,21 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /gestion/
+Disallow: /compte/
+Disallow: /messages/
+Disallow: /avis/
+Disallow: /pub/
+Disallow: /connexion/
+Disallow: /inscription/
+Disallow: /mot-de-passe/
+Disallow: /signaler/
+Disallow: /membres/
+Disallow: /mes-annonces/
+Disallow: /annonces/nouvelle/
+Disallow: /mes-demandes/
+Disallow: /hors-ligne/
+Disallow: /*?q=
+Disallow: /*&tri=
+
+Sitemap: {{ SITE_URL }}/sitemap.xml

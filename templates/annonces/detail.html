@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% load ocabif pub_tags %}
+{% block bodyclass %}{% if annonce.est_publiee and not proprietaire %}avec-barre-contact{% endif %}{% endblock %}
+{% block content %}
+<nav class="ariane" aria-label="Fil d'Ariane">
+  <a href="{% url 'annonces:accueil' %}">Accueil</a> ›
+  <a href="{% url 'annonces:liste' %}">Annonces</a> ›
+  <a href="{{ annonce.categorie.get_absolute_url }}">{{ annonce.categorie.nom }}</a>
+</nav>
+
+{% if annonce.est_vendue %}<p class="alerte alerte-warning"><strong>Cet objet est vendu.</strong> Voyez les annonces similaires plus bas.</p>{% endif %}
+{% if proprietaire and annonce.statut == 'brouillon' %}<p class="alerte alerte-info">Brouillon : seul vous voyez cette annonce. Publiez-la depuis « Mes annonces ».</p>{% endif %}
+{% if annonce.statut == 'suspendue' %}<p class="alerte alerte-error">Cette annonce est suspendue par la modération.</p>{% endif %}
+
+<article class="detail">
+  <div class="detail-galerie">
+    {% if photos %}
+      <img id="photo-principale" class="photo-principale" src="{{ photos.0.image.url }}" alt="{{ photos.0.alt }}" fetchpriority="high" decoding="async">
+      {% if photos|length > 1 %}
+      <ul class="miniatures">
+        {% for photo in photos %}
+        <li><a href="{{ photo.image.url }}" data-photo="{{ photo.image.url }}" data-alt="{{ photo.alt }}"><img src="{{ photo.image.url }}" alt="{{ photo.alt }}" loading="lazy" width="68" height="68"></a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    {% else %}<div class="photo-principale sans-photo">Pas de photo</div>{% endif %}
+  </div>
+
+  <div class="detail-infos">
+    <h1>{{ annonce.titre }}</h1>
+    <p class="detail-prix">{{ annonce.prix|prix_html }}{% if annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}</p>
+    <dl class="fiche">
+      <dt>État</dt><dd>{{ annonce.get_etat_display }}</dd>
+      <dt>Lieu</dt><dd>{% if annonce.lieu %}{{ annonce.lieu }}, {% endif %}{{ annonce.ville }}</dd>
+      <dt>Catégorie</dt><dd><a href="{{ annonce.categorie.get_absolute_url }}">{{ annonce.categorie.nom }}</a></dd>
+      <dt>Publiée le</dt><dd>{{ annonce.date_publication|date:"j F Y"|default:"—" }}</dd>
+    </dl>
+
+    <section class="vendeur" aria-label="Vendeur">
+      <span class="avatar avatar-grand" aria-hidden="true">{{ annonce.vendeur.first_name|initiale }}</span>
+      <div class="vendeur-infos">
+        <p class="vendeur-nom">{{ annonce.vendeur.profil.nom_public }}
+          {% if annonce.vendeur.profil.est_verifie %}<span class="verifie">{% icone "badge-check" %} Étudiant vérifié</span>{% endif %}</p>
+        <p class="discret">{{ annonce.vendeur.profil.get_faculte_display }}</p>
+        <p>{% if nb_avis %}{{ moyenne|etoiles }} <strong>{{ moyenne|note_fr }}</strong> <span class="discret">({{ nb_avis }} avis)</span>{% else %}<span class="badge">Nouveau membre</span>{% endif %}
+           <a href="{% url 'comptes:profil_public' annonce.vendeur_id %}">Voir le profil</a></p>
+      </div>
+    </section>
+
+    {% if proprietaire %}
+      <div class="actions">
+        {% if annonce.statut != 'vendue' %}<a class="btn" href="{% url 'annonces:modifier' annonce.pk %}">{% icone "pencil" %} Modifier</a>{% endif %}
+        {% if annonce.est_publiee %}<a class="btn btn-accent" href="{% url 'annonces:vendu' annonce.pk %}">{% icone "check" %} Marquer comme vendu</a>{% endif %}
+      </div>
+    {% elif annonce.est_publiee %}
+      {% if not user.is_authenticated %}
+        <div class="contact" id="contact">
+          <p><strong>Écrivez au vendeur</strong><br>Connectez-vous avec votre compte étudiant vérifié.</p>
+          <div class="actions"><a class="btn btn-accent" href="{% url 'comptes:connexion' %}?next={{ request.path|urlencode }}">Se connecter</a>
+          <a class="btn btn-secondaire" href="{% url 'comptes:inscription' %}">Créer un compte</a></div>
+        </div>
+      {% elif not user.profil.peut_agir %}
+        <div class="contact" id="contact">
+          {% if user.profil.suspendu %}<p>Votre compte est suspendu : vous ne pouvez pas contacter les vendeurs.</p>
+          {% else %}<p><strong>Un dernier pas avant d'écrire au vendeur</strong><br>Vérifiez votre téléphone et votre carte d'étudiant.</p>
+          <a class="btn btn-accent" href="{% url 'comptes:verification' %}">Vérifier mon compte</a>{% endif %}
+        </div>
+      {% elif conversation %}
+        <div class="contact" id="contact"><a class="btn btn-accent btn-plein" href="{{ conversation.get_absolute_url }}">{% icone "message-circle" %} Ouvrir ma discussion</a></div>
+      {% else %}
+        <form class="contact" id="contact" method="post" action="{% url 'messagerie:demarrer' annonce.pk %}">
+          {% csrf_token %}
+          <label for="texte">Écrire au vendeur</label>
+          <textarea id="texte" name="texte" class="champ" rows="3" maxlength="2000" required>Bonjour, « {{ annonce.titre }} » est-il toujours disponible ?</textarea>
+          <button class="btn btn-accent btn-plein" type="submit">{% icone "message-circle" %} Envoyer le message</button>
+        </form>
+      {% endif %}
+      <p class="securite-note">{% icone "shield-check" %}<span>Retrouvez-vous dans un lieu public (campus, cour de la faculté) et vérifiez l'objet avant de payer. <a href="{% url 'annonces:securite' %}">Conseils de sécurité</a></span></p>
+    {% endif %}
+  </div>
+
+  {% if annonce.est_publiee %}<div class="detail-partage">{% partager annonce.titre annonce.texte_partage annonce.get_absolute_url %}</div>{% endif %}
+
+  {% if demandes_liees %}
+  <aside class="detail-liees alerte alerte-info">
+    <p><strong>{% icone "search" %} Quelqu'un cherche peut-être cet objet</strong></p>
+    <ul>{% for d in demandes_liees %}<li><a href="{{ d.get_absolute_url }}">{{ d.titre }}</a>{% if d.budget_max %} — budget {{ d.budget_max|fcfa }}{% endif %}</li>{% endfor %}</ul>
+  </aside>
+  {% endif %}
+
+  <section class="detail-description">
+    <h2>Description</h2>
+    <p>{{ annonce.description|linebreaksbr }}</p>
+  </section>
+</article>
+
+{% if user.is_authenticated and not proprietaire %}
+<p class="discret">{% icone "flag" %} <a href="{% url 'comptes:signaler' 'annonce' annonce.pk %}">Signaler cette annonce</a></p>
+{% endif %}
+
+{% if similaires %}
+<section aria-labelledby="titre-similaires">
+  <div class="rangee-titre"><h2 id="titre-similaires">Annonces similaires</h2></div>
+  <div class="grille">{% for annonce in similaires %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block barre %}
+{% if annonce.est_publiee and not proprietaire %}
+<div class="barre-contact">
+  <p class="carte-prix">{{ annonce.prix|prix_html }}</p>
+  <a class="btn btn-accent" href="#contact">{% icone "message-circle" %} Écrire au vendeur</a>
+</div>
+{% endif %}
+{% endblock %}

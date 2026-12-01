@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load pub_tags %}
+{% block content %}
+<section class="succes">
+  <h1>Vente confirmée ✔</h1>
+  <p>« {{ annonce.titre }} » est marquée comme vendue.</p>
+  {% if vente %}<p>Une fois l'objet remis, laissez un avis à {{ vente.acheteur.profil.nom_public }} : les avis sont révélés en même temps, donc chacun peut être honnête.</p>
+  <p><a class="btn btn-accent" href="{% url 'avis:noter' vente.pk %}">Noter l'acheteur</a>{% endif %}
+  <a class="btn btn-secondaire" href="{% url 'annonces:mes_annonces' %}">Mes annonces</a></p>
+</section>
+{% cartes_pub "apres_vente" 3 %}
+{% endblock %}

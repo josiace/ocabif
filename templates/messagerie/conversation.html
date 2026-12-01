@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="ariane"><a href="{% url 'messagerie:liste' %}">Messages</a> › {{ conversation.annonce.titre }}</p>
+<header class="conv-tete">
+  <div><h1>{{ conversation.annonce.titre }}</h1>
+    <p class="discret">Avec <a href="{% url 'comptes:profil_public' autre.pk %}">{{ autre.profil.nom_public }}</a> ({% if est_vendeur %}acheteur{% else %}vendeur{% endif %}) ·
+    <a href="{{ conversation.annonce.get_absolute_url }}">voir l'annonce</a> · <a href="{% url 'comptes:signaler' 'membre' autre.pk %}">signaler</a></p></div>
+  {% if est_vendeur and conversation.annonce.est_publiee %}<a class="btn btn-accent" href="{% url 'annonces:vendu' conversation.annonce.pk %}">Marquer comme vendu</a>{% endif %}
+</header>
+
+<div id="fil" class="fil" data-url="{% url 'messagerie:nouveaux' conversation.pk %}" data-dernier="{{ dernier_id }}" data-ouverte="{{ conversation.est_ouverte|yesno:'1,0' }}" aria-live="polite">
+  {% include "messagerie/_messages.html" %}
+</div>
+
+{% if conversation.est_ouverte %}
+<form class="saisie" method="post">{% csrf_token %}
+  <label class="sr" for="texte">Votre message</label>
+  <textarea id="texte" name="texte" class="champ" rows="2" maxlength="2000" placeholder="Écrivez votre message…" required></textarea>
+  <button class="btn btn-accent" type="submit">Envoyer</button>
+</form>
+<p class="securite-note">Ne communiquez jamais de code reçu par SMS ni d'argent à l'avance. Rencontrez-vous en lieu public. <a href="{% url 'annonces:securite' %}">Conseils</a></p>
+{% else %}
+<p class="alerte alerte-info">Cette discussion est fermée.
+{% if peut_reprendre %}<form class="en-ligne" method="post" action="{% url 'messagerie:rouvrir' conversation.pk %}">{% csrf_token %}<button class="btn btn-petit btn-accent" type="submit">Reprendre la discussion</button></form>{% endif %}</p>
+{% endif %}
+{% endblock %}

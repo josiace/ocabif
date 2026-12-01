@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load ocabif pub_tags %}
+{% block content %}
+<section class="hero" aria-labelledby="titre-hero">
+  <div>
+    <h1 id="titre-hero">Le marché des étudiants de Bamako</h1>
+    <p class="hero-texte">Achetez et vendez livres, blouses, téléphones et plus encore. Chaque vendeur est un étudiant dont la carte a été contrôlée.</p>
+    <div class="actions">
+      <a class="btn btn-accent btn-grand" href="{% url 'annonces:creer' %}">{% icone "plus" %} Vendre un objet</a>
+      <a class="btn btn-clair btn-grand" href="{% url 'annonces:liste' %}">Voir les annonces</a>
+      <a class="btn btn-clair btn-grand" href="{% url 'demandes:creer' %}">{% icone "search" %} Je cherche</a>
+    </div>
+    <ul class="garanties">
+      <li>{% icone "badge-check" %} Étudiants vérifiés</li>
+      <li>{% icone "star" %} Avis après chaque vente</li>
+      <li>{% icone "message-circle" %} Messagerie intégrée</li>
+    </ul>
+  </div>
+  {% if annonces %}
+  <div class="vitrine">
+    {% for annonce in annonces|slice:":3" %}
+    <a class="mini" href="{{ annonce.get_absolute_url }}">
+      {% with photo=annonce.couverture %}{% if photo %}<img src="{{ photo.image.url }}" alt="{{ photo.alt }}" loading="eager">{% else %}<span class="sans-photo">Pas de photo</span>{% endif %}{% endwith %}
+      <div><p class="carte-prix">{{ annonce.prix|prix_html }}</p><p class="carte-titre">{{ annonce.titre }}</p></div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="titre-categories">
+  <div class="rangee-titre"><h2 id="titre-categories">Que cherchez-vous ?</h2></div>
+  <ul class="cat-grille">
+    {% for categorie in categories %}
+    <li><a class="tuile-cat" href="{{ categorie.get_absolute_url }}"><span class="tuile-ic">{% icone categorie|icone_categorie %}</span><span>{{ categorie.nom }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section aria-labelledby="titre-recentes">
+  <div class="rangee-titre"><h2 id="titre-recentes">Vient d'arriver</h2><a class="voir-tout" href="{% url 'annonces:liste' %}">Tout voir {% icone "chevron-right" %}</a></div>
+  {% if annonces %}
+    <div class="grille">{% for annonce in annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+  {% else %}
+    <div class="vide">
+      <h3>Le marché ouvre avec vous</h3>
+      <p>Aucune annonce pour le moment. Publiez la première : une photo, un prix, c'est tout.</p>
+      <p><a class="btn btn-accent" href="{% url 'annonces:creer' %}">{% icone "plus" %} Publier une annonce</a></p>
+    </div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="titre-cherchent">
+  <div class="rangee-titre"><h2 id="titre-cherchent">Ils cherchent</h2><a class="voir-tout" href="{% url 'demandes:liste' %}">Tout voir {% icone "chevron-right" %}</a></div>
+  {% if demandes %}
+    <div class="grille-demandes">{% for demande in demandes %}{% include "demandes/_carte.html" %}{% endfor %}</div>
+  {% else %}
+    <div class="vide"><p>Vous cherchez un livre, une blouse, un téléphone ? Dites-le, les vendeurs viendront à vous.</p></div>
+  {% endif %}
+  <p class="centre"><a class="btn btn-accent" href="{% url 'demandes:creer' %}">{% icone "plus" %} Publier une recherche</a></p>
+</section>
+
+{% cartes_pub "accueil" 3 %}
+
+<section aria-labelledby="titre-confiance">
+  <div class="rangee-titre"><h2 id="titre-confiance">Pourquoi se fier à Ocabif</h2></div>
+  <ul class="confiance-liste">
+    <li><span class="tuile-ic">{% icone "badge-check" %}</span><div><strong>Chaque membre est contrôlé</strong><span>Téléphone confirmé par SMS, carte d'étudiant vérifiée à la main puis supprimée.</span></div></li>
+    <li><span class="tuile-ic">{% icone "star" %}</span><div><strong>Des avis qui comptent</strong><span>On note uniquement après une vente réelle, et les deux avis apparaissent en même temps.</span></div></li>
+    <li><span class="tuile-ic">{% icone "message-circle" %}</span><div><strong>Discutez sans donner votre numéro</strong><span>La messagerie garde l'historique en cas de litige.</span></div></li>
+  </ul>
+</section>
+{% endblock %}

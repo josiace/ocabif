@@ -1,0 +1,34 @@
+from django.conf import settings
+from django.contrib import admin
+from django.contrib.sitemaps.views import sitemap
+from django.urls import include, path, re_path
+from django.views.static import serve
+
+from annonces import views as annonces_views
+from annonces.sitemaps import SITEMAPS
+from demandes.sitemaps import DemandesSitemap
+
+handler404 = "annonces.views.erreur_404"
+handler500 = "annonces.views.erreur_500"
+
+admin.site.site_header = "Ocabif — administration"
+admin.site.site_title = "Ocabif"
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("robots.txt", annonces_views.robots_txt, name="robots"),
+    path("sitemap.xml", sitemap, {"sitemaps": {**SITEMAPS, "demandes": DemandesSitemap}}, name="sitemap"),
+    path("messages/", include("messagerie.urls")),
+    path("avis/", include("avis.urls")),
+    path("pub/", include("pub.urls")),
+    path("", include("demandes.urls")),
+    path("", include("pwa.urls")),
+    path("", include("comptes.urls")),
+    path("", include("annonces.urls")),
+]
+
+if settings.SERVE_MEDIA:
+    # MVP : Django sert les photos publiques. À remplacer par un stockage objet/CDN à terme.
+    urlpatterns += [
+        re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+    ]

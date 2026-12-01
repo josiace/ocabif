@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Mes messages</h1>
+{% if conversations %}
+<ul class="liste-gestion">
+  {% for c in conversations %}
+  <li class="gestion-ligne {% if c.non_lus %}non-lu{% endif %}">
+    <div class="gestion-image">{% with photo=c.annonce.couverture %}{% if photo %}<img src="{{ photo.image.url }}" alt="" width="64" height="64" loading="lazy">{% else %}<span class="sans-photo"></span>{% endif %}{% endwith %}</div>
+    <div class="gestion-infos">
+      <a href="{{ c.get_absolute_url }}"><strong>{{ c.annonce.titre }}</strong></a>
+      {% if c.non_lus %}<span class="pastille">{{ c.non_lus }}</span>{% endif %}
+      {% if not c.est_ouverte %}<span class="badge">Fermée</span>{% endif %}<br>
+      <span class="discret">avec {% if c.acheteur_id == user.pk %}{{ c.annonce.vendeur.profil.nom_public }} (vendeur){% else %}{{ c.acheteur.profil.nom_public }} (acheteur){% endif %} · {{ c.derniere_activite|timesince }}</span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<div class="vide"><p>Aucune discussion pour le moment.</p><p><a class="btn" href="{% url 'annonces:liste' %}">Parcourir les annonces</a></p></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% if cartes %}
+<section class="cartes-pub" aria-label="Autres projets de l'équipe">
+  <p class="cartes-pub-titre">Aussi par l'équipe {{ SITE_NAME }}</p>
+  <ul class="cartes-pub-liste">
+    {% for carte in cartes %}
+    <li class="carte-pub">
+      <a href="{% url 'pub:clic' carte.pk %}" rel="nofollow noopener" target="_blank">
+        {% if carte.image %}<img src="{{ carte.image.url }}" alt="" width="64" height="64" loading="lazy">{% endif %}
+        <span><strong>{{ carte.titre }}</strong><br><span class="discret">{{ carte.accroche }}</span></span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

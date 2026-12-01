@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="carte-formulaire">
+  <h1>Signaler {% if type_cible == 'annonce' %}une annonce{% elif type_cible == 'membre' %}un membre{% elif type_cible == 'recherche' %}une recherche{% else %}un avis{% endif %}</h1>
+  <p class="discret">{{ cible }}</p>
+  <form class="formulaire" method="post">{% csrf_token %}
+    <fieldset class="groupe"><legend>{{ form.motif.label }}</legend>
+      {% for radio in form.motif %}<label class="choix">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+      {% for erreur in form.motif.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </fieldset>
+    {% include "partials/champ.html" with champ=form.details %}
+    <button class="btn btn-danger" type="submit">Envoyer le signalement</button>
+    <a class="btn btn-secondaire" href="{% url 'annonces:accueil' %}">Annuler</a>
+  </form>
+</section>
+{% endblock %}

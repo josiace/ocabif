@@ -1,0 +1,170 @@
+import tempfile
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from PIL import Image
+
+from comptes.testutils import creer_annonce, creer_membre, image_test
+
+from .images import preparer_image
+from .models import Annonce, Categorie
+
+MEDIA = tempfile.mkdtemp(prefix="ocabif-media-")
+
+
+class ImageTests(TestCase):
+    def test_conversion_webp_et_redimensionnement(self):
+        resultat = preparer_image(image_test(taille=(3000, 2000)))
+        self.assertTrue(resultat.name.endswith(".webp"))
+        img = Image.open(resultat)
+        self.assertEqual(img.format, "WEBP")
+        self.assertLessEqual(max(img.size), 1200)
+
+    def test_fichier_invalide(self):
+        from django.core.exceptions import ValidationError
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with self.assertRaises(ValidationError):
+            preparer_image(SimpleUploadedFile("a.png", b"xxx", content_type="image/png"))
+
+
+class SeoTests(TestCase):
+    def setUp(self):
+        self.vendeur = creer_membre()
+        self.annonce = creer_annonce(self.vendeur)
+
+    def test_slug_contient_titre_et_ville(self):
+        self.assertEqual(self.annonce.slug, "atlas-danatomie-netter-bamako")
+        self.assertEqual(self.annonce.get_absolute_url(), f"/annonces/atlas-danatomie-netter-bamako-{self.annonce.pk}/")
+
+    def test_mauvais_slug_redirige_en_301_vers_l_url_canonique(self):
+        r = self.client.get(f"/annonces/mauvais-slug-{self.annonce.pk}/")
+        self.assertEqual(r.status_code, 301)
+        self.assertEqual(r["Location"], self.annonce.get_absolute_url())
+
+    def test_detail_a_titre_description_canonical_et_jsonld(self):
+        r = self.client.get(self.annonce.get_absolute_url())
+        self.assertContains(r, "<title>Atlas d&#x27;anatomie Netter — 15 000 FCFA | Occasion à Bamako | Ocabif</title>", html=False)
+        self.assertContains(r, 'rel="canonical"')
+        self.assertContains(r, '"@type": "Product"')
+        self.assertContains(r, '"priceCurrency": "XOF"')
+        self.assertContains(r, "https://schema.org/InStock")
+        self.assertContains(r, "BreadcrumbList")
+
+    def test_annonce_vendue_reste_en_ligne_avec_bandeau(self):
+        Annonce.objects.filter(pk=self.annonce.pk).update(statut=Annonce.VENDUE)
+        r = self.client.get(self.annonce.get_absolute_url())
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Cet objet est vendu")
+        self.assertContains(r, "https://schema.org/SoldOut")
+
+    def test_brouillon_invisible_sauf_proprietaire(self):
+        brouillon = creer_annonce(self.vendeur, "Brouillon secret", statut=Annonce.BROUILLON)
+        self.assertEqual(self.client.get(brouillon.get_absolute_url()).status_code, 404)
+        self.client.force_login(creer_membre())
+        self.assertEqual(self.client.get(brouillon.get_absolute_url()).status_code, 404)
+        self.client.force_login(self.vendeur)
+        self.assertEqual(self.client.get(brouillon.get_absolute_url()).status_code, 200)
+
+    def test_sitemap_ne_liste_que_les_annonces_en_ligne(self):
+        creer_annonce(self.vendeur, "Brouillon invisible", statut=Annonce.BROUILLON)
+        corps = self.client.get("/sitemap.xml").content.decode()
+        self.assertIn(self.annonce.slug, corps)
+        self.assertNotIn("brouillon-invisible", corps)
+        self.assertIn("/categorie/", corps)
+
+    def test_robots_txt(self):
+        r = self.client.get("/robots.txt")
+        self.assertContains(r, "Sitemap:")
+        self.assertContains(r, "Disallow: /messages/")
+
+    def test_pages_privees_noindex_par_en_tete(self):
+        self.client.force_login(self.vendeur)
+        for url in ("/messages/", "/compte/", "/mes-annonces/"):
+            self.assertEqual(self.client.get(url)["X-Robots-Tag"], "noindex, nofollow", url)
+        self.assertNotIn("X-Robots-Tag", self.client.get("/annonces/"))
+
+    def test_liste_filtree_noindex_et_categorie_indexable(self):
+        self.assertContains(self.client.get("/annonces/"), 'content="index,follow"')
+        self.assertContains(self.client.get("/annonces/?q=atlas"), 'content="noindex,follow"')
+        cat = self.annonce.categorie
+        r = self.client.get(cat.get_absolute_url())
+        self.assertContains(r, f"{cat.nom} d&#x27;occasion à Bamako")
+        self.assertContains(r, 'content="index,follow"')
+
+    def test_recherche_et_filtres(self):
+        creer_annonce(self.vendeur, "Stéthoscope Littmann", prix=40000)
+        r = self.client.get("/annonces/?q=stéthoscope")
+        self.assertContains(r, "Stéthoscope Littmann")
+        self.assertNotContains(r, "Atlas d&#x27;anatomie")
+        r = self.client.get("/annonces/?prix_max=20000")
+        self.assertContains(r, "Atlas")
+        self.assertNotContains(r, "Littmann")
+
+    def test_accueil_et_404(self):
+        self.assertContains(self.client.get("/"), "WebSite")
+        self.assertEqual(self.client.get("/annonces/inexistant-999999/").status_code, 404)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class PublicationTests(TestCase):
+    def setUp(self):
+        Categorie.objects.get_or_create(slug="livres", defaults={"nom": "Livres"})
+
+    def donnees(self, **extra):
+        cat = Categorie.objects.first()
+        base = {"titre": "Blouse blanche taille M", "categorie": cat.pk, "description": "Portée une seule année, très propre.",
+                "prix": 5000, "etat": "tres_bon", "ville": "Bamako", "lieu": "FMOS", "action": "publier"}
+        base.update(extra)
+        return base
+
+    def test_membre_verifie_avec_photo_publie(self):
+        u = creer_membre()
+        self.client.force_login(u)
+        r = self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test("a.png"), image_test("b.png")]})
+        annonce = Annonce.objects.get(titre="Blouse blanche taille M")
+        self.assertRedirects(r, reverse("annonces:publiee", args=[annonce.pk]))
+        self.assertEqual(annonce.statut, Annonce.PUBLIEE)
+        self.assertEqual(annonce.photos.count(), 2)
+        self.assertTrue(annonce.photos.first().image.name.endswith(".webp"))
+
+    def test_membre_non_verifie_ne_peut_que_creer_un_brouillon(self):
+        u = creer_membre(verifie=False)
+        self.client.force_login(u)
+        self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test()]})
+        self.assertEqual(Annonce.objects.get(titre="Blouse blanche taille M").statut, Annonce.BROUILLON)
+
+    def test_publier_sans_photo_reste_brouillon(self):
+        self.client.force_login(creer_membre())
+        self.client.post(reverse("annonces:creer"), self.donnees())
+        self.assertEqual(Annonce.objects.get(titre="Blouse blanche taille M").statut, Annonce.BROUILLON)
+
+    def test_maximum_cinq_photos(self):
+        self.client.force_login(creer_membre())
+        r = self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test(f"{i}.png") for i in range(6)]})
+        self.assertContains(r, "5 photos maximum")
+        self.assertFalse(Annonce.objects.exists())
+
+    def test_on_ne_modifie_pas_l_annonce_d_un_autre(self):
+        annonce = creer_annonce(creer_membre())
+        self.client.force_login(creer_membre())
+        self.assertEqual(self.client.get(reverse("annonces:modifier", args=[annonce.pk])).status_code, 404)
+
+    def test_depublier_ferme_les_conversations(self):
+        from messagerie.models import Conversation
+        vendeur, acheteur = creer_membre(), creer_membre()
+        annonce = creer_annonce(vendeur)
+        Conversation.objects.create(annonce=annonce, acheteur=acheteur)
+        self.client.force_login(vendeur)
+        self.client.post(reverse("annonces:depublier", args=[annonce.pk]))
+        annonce.refresh_from_db()
+        self.assertEqual(annonce.statut, Annonce.BROUILLON)
+        self.assertEqual(annonce.conversations.get().statut, "fermee")
+
+    def test_suppression_reservee_aux_brouillons(self):
+        vendeur = creer_membre()
+        publiee = creer_annonce(vendeur)
+        brouillon = creer_annonce(vendeur, "À jeter", statut=Annonce.BROUILLON)
+        self.client.force_login(vendeur)
+        self.assertEqual(self.client.post(reverse("annonces:supprimer", args=[publiee.pk])).status_code, 404)
+        self.client.post(reverse("annonces:supprimer", args=[brouillon.pk]))
+        self.assertFalse(Annonce.objects.filter(pk=brouillon.pk).exists())

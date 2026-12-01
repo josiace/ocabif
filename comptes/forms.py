@@ -1,0 +1,107 @@
+from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from annonces.images import preparer_image
+
+from .models import FACULTES, Profil, Signalement
+from .phone import normaliser_telephone
+
+User = get_user_model()
+CLASSE = {"class": "champ"}
+
+
+class InscriptionForm(forms.Form):
+    first_name = forms.CharField(label="Prénom", max_length=60, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "given-name"}))
+    last_name = forms.CharField(label="Nom", max_length=60, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "family-name"}))
+    email = forms.EmailField(label="E-mail", widget=forms.EmailInput(attrs={**CLASSE, "autocomplete": "email"}))
+    telephone = forms.CharField(
+        label="Téléphone (WhatsApp ou mobile)",
+        widget=forms.TextInput(attrs={**CLASSE, "inputmode": "tel", "placeholder": "70 12 34 56", "autocomplete": "tel"}),
+    )
+    faculte = forms.ChoiceField(label="Faculté / établissement", choices=[("", "Choisir…")] + FACULTES, widget=forms.Select(attrs=CLASSE))
+    password1 = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "new-password"}))
+    password2 = forms.CharField(label="Confirmer le mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "new-password"}))
+    accepte = forms.BooleanField(label="J'accepte les conditions d'utilisation et la politique de confidentialité")
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(username__iexact=email).exists() or User.objects.filter(email__iexact=email).exists():
+            raise ValidationError("Un compte existe déjà avec cet e-mail.")
+        return email
+
+    def clean_telephone(self):
+        numero = normaliser_telephone(self.cleaned_data["telephone"])
+        if Profil.objects.filter(telephone=numero).exists():
+            raise ValidationError("Ce numéro est déjà utilisé par un autre compte.")
+        return numero
+
+    def clean(self):
+        data = super().clean()
+        p1, p2 = data.get("password1"), data.get("password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("password2", "Les mots de passe ne correspondent pas.")
+        elif p1:
+            try:
+                validate_password(p1, User(username=data.get("email", ""), email=data.get("email", ""), first_name=data.get("first_name", ""), last_name=data.get("last_name", "")))
+            except ValidationError as erreur:
+                self.add_error("password1", erreur)
+        return data
+
+    @transaction.atomic
+    def save(self):
+        d = self.cleaned_data
+        utilisateur = User.objects.create_user(
+            username=d["email"], email=d["email"], password=d["password1"],
+            first_name=d["first_name"].strip(), last_name=d["last_name"].strip(),
+        )
+        profil = utilisateur.profil  # créé par le signal post_save
+        profil.telephone = d["telephone"]
+        profil.faculte = d["faculte"]
+        profil.save(update_fields=["telephone", "faculte"])
+        return utilisateur
+
+
+class ConnexionForm(AuthenticationForm):
+    username = forms.CharField(label="E-mail", widget=forms.EmailInput(attrs={**CLASSE, "autofocus": True, "autocomplete": "email"}))
+    password = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "current-password"}))
+
+    def clean_username(self):
+        return self.cleaned_data["username"].strip().lower()
+
+
+class CodeForm(forms.Form):
+    code = forms.CharField(
+        label="Code reçu sur WhatsApp", min_length=6, max_length=6,
+        widget=forms.TextInput(attrs={**CLASSE, "inputmode": "numeric", "autocomplete": "one-time-code", "placeholder": "123456"}),
+    )
+
+
+class CarteForm(forms.Form):
+    carte = forms.ImageField(label="Photo de votre carte d'étudiant (recto)")
+
+    def clean_carte(self):
+        # Ré-encodage JPEG : supprime les métadonnées et garantit un vrai fichier image.
+        return preparer_image(self.cleaned_data["carte"], max_cote=1600, fmt="JPEG", nom="carte")
+
+
+class RefusForm(forms.Form):
+    motif = forms.CharField(max_length=200, label="Motif du refus")
+
+
+class SuspensionForm(forms.Form):
+    motif = forms.CharField(max_length=200, label="Motif")
+
+
+class SignalementForm(forms.ModelForm):
+    class Meta:
+        model = Signalement
+        fields = ["motif", "details"]
+        widgets = {
+            "motif": forms.RadioSelect,
+            "details": forms.Textarea(attrs={**CLASSE, "rows": 4, "placeholder": "Précisions (facultatif)"}),
+        }
+        labels = {"motif": "Pourquoi signalez-vous ?", "details": "Détails"}

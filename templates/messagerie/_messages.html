@@ -1,0 +1,9 @@
+{% for m in messages_liste %}
+  {% if m.est_systeme %}
+    <div class="msg msg-systeme" data-id="{{ m.pk }}"><p>{{ m.texte }}</p></div>
+  {% else %}
+    <div class="msg {% if m.expediteur_id == request.user.pk %}msg-moi{% else %}msg-autre{% endif %}" data-id="{{ m.pk }}">
+      <p>{{ m.texte|linebreaksbr }}</p><time datetime="{{ m.date|date:'c' }}">{{ m.date|date:"j M, H:i" }}</time>
+    </div>
+  {% endif %}
+{% endfor %}

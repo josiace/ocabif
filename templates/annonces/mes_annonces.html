@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load ocabif %}
+{% block content %}
+<nav class="bascule" aria-label="Mon espace">
+  <a class="actif" href="{% url 'annonces:mes_annonces' %}" aria-current="page">Mes annonces</a>
+  <a href="{% url 'demandes:mes_demandes' %}">Mes recherches</a>
+</nav>
+<div class="titre-ligne"><h1>Mes annonces</h1><a class="btn btn-accent" href="{% url 'annonces:creer' %}">+ Nouvelle annonce</a></div>
+
+{% if annonces %}
+<ul class="liste-gestion">
+  {% for annonce in annonces %}
+  <li class="gestion-ligne">
+    <div class="gestion-image">{% with photo=annonce.couverture %}{% if photo %}<img src="{{ photo.image.url }}" alt="" width="72" height="72" loading="lazy">{% else %}<span class="sans-photo"></span>{% endif %}{% endwith %}</div>
+    <div class="gestion-infos">
+      <strong>{% if annonce.statut == 'brouillon' %}{{ annonce.titre }}{% else %}<a href="{{ annonce.get_absolute_url }}">{{ annonce.titre }}</a>{% endif %}</strong>
+      <span class="badge badge-{{ annonce.statut }}">{{ annonce.get_statut_display }}</span><br>
+      <span class="discret">{{ annonce.prix|fcfa }} · {{ annonce.vues }} vue{{ annonce.vues|pluralize }}</span>
+    </div>
+    <div class="gestion-actions">
+      {% if annonce.statut == 'brouillon' %}
+        <a class="btn btn-petit" href="{% url 'annonces:modifier' annonce.pk %}">Modifier</a>
+        <form method="post" action="{% url 'annonces:publier' annonce.pk %}">{% csrf_token %}<button class="btn btn-petit btn-accent" type="submit">Publier</button></form>
+        <form method="post" action="{% url 'annonces:supprimer' annonce.pk %}" data-confirmer="Supprimer ce brouillon ?">{% csrf_token %}<button class="btn btn-petit btn-danger" type="submit">Supprimer</button></form>
+      {% elif annonce.statut == 'publiee' %}
+        <a class="btn btn-petit" href="{% url 'annonces:modifier' annonce.pk %}">Modifier</a>
+        <a class="btn btn-petit btn-accent" href="{% url 'annonces:vendu' annonce.pk %}">Vendu</a>
+        <form method="post" action="{% url 'annonces:depublier' annonce.pk %}" data-confirmer="Retirer cette annonce du site ?">{% csrf_token %}<button class="btn btn-petit btn-secondaire" type="submit">Retirer</button></form>
+      {% elif annonce.statut == 'vendue' %}
+        <form method="post" action="{% url 'annonces:annuler_vente' annonce.pk %}" data-confirmer="Annuler la vente et remettre l'annonce en ligne ?">{% csrf_token %}<button class="btn btn-petit btn-secondaire" type="submit">Annuler la vente</button></form>
+      {% else %}<span class="discret">Suspendue par la modération</span>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="vide"><p>Vous n'avez pas encore d'annonce.</p><p><a class="btn" href="{% url 'annonces:creer' %}">Publier ma première annonce</a></p></div>
+{% endif %}
+{% endblock %}

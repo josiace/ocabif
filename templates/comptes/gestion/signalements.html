@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="ariane"><a href="{% url 'comptes:gestion' %}">Gestion</a> › Signalements</p>
+<h1>Signalements à traiter ({{ signalements|length }})</h1>
+{% for s in signalements %}
+<article class="dossier">
+  <div class="dossier-infos">
+    <h2>{{ s.get_motif_display }} <span class="badge">{{ s.type_cible }}</span></h2>
+    <p>
+      {% if s.annonce %}Annonce : <a href="{{ s.annonce.get_absolute_url }}" target="_blank">{{ s.annonce.titre }}</a> (vendeur : {{ s.annonce.vendeur.get_full_name }})
+      {% elif s.demande %}Recherche : <a href="{{ s.demande.get_absolute_url }}" target="_blank">{{ s.demande.titre }}</a> (auteur : {{ s.demande.auteur.get_full_name }})
+      {% elif s.utilisateur %}Membre : <a href="{% url 'comptes:profil_public' s.utilisateur.pk %}" target="_blank">{{ s.utilisateur.get_full_name }}</a>
+      {% else %}Avis de {{ s.avis.auteur.get_full_name }} sur {{ s.avis.cible.get_full_name }} : « {{ s.avis.commentaire|default:"(sans commentaire)" }} » ({{ s.avis.etoiles }}★){% endif %}
+    </p>
+    {% if s.details %}<p>« {{ s.details }} »</p>{% endif %}
+    <p class="discret">Signalé par {{ s.auteur.get_full_name }} le {{ s.date_creation|date:"j F Y H:i" }}</p>
+    <form class="actions" method="post" action="{% url 'comptes:traiter_signalement' s.pk %}">{% csrf_token %}
+      {% if s.annonce or s.avis or s.demande %}<button class="btn btn-danger" name="decision" value="masquer" type="submit">{% if s.annonce %}Suspendre l'annonce{% elif s.demande %}Suspendre la recherche{% else %}Masquer l'avis{% endif %}</button>{% endif %}
+      <button class="btn btn-secondaire" name="decision" value="traite" type="submit">Marquer traité</button>
+      <button class="btn btn-secondaire" name="decision" value="rejeter" type="submit">Rejeter</button>
+    </form>
+  </div>
+</article>
+{% empty %}<div class="vide"><p>Rien à traiter.</p></div>{% endfor %}
+{% endblock %}

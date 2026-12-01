@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{% if demande %}Modifier ma recherche{% else %}Je cherche…{% endif %}</h1>
+<p class="discret">Décrivez ce que vous voulez acheter. Les vendeurs vous proposeront leurs objets par la messagerie, sans que vous donniez votre numéro.</p>
+
+<form class="formulaire" method="post">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include "partials/champ.html" with champ=form.titre %}
+  {% include "partials/champ.html" with champ=form.categorie %}
+  {% include "partials/champ.html" with champ=form.description %}
+  {% include "partials/champ.html" with champ=form.budget_max %}
+  <div class="ligne-2">
+    {% include "partials/champ.html" with champ=form.ville %}
+    {% include "partials/champ.html" with champ=form.lieu %}
+  </div>
+  <details class="interdits">
+    <summary>Objets interdits</summary>
+    <p>Médicaments et produits de santé réglementés, armes, drogues, documents officiels (cartes, diplômes), objets volés, contenus pour adultes, animaux. Toute recherche signalée peut être supprimée sans préavis.</p>
+  </details>
+  <div class="actions">
+    <button class="btn btn-accent" type="submit">{% if demande %}Enregistrer{% else %}Publier ma recherche{% endif %}</button>
+    <a class="btn btn-secondaire" href="{% url 'demandes:mes_demandes' %}">Annuler</a>
+  </div>
+</form>
+{% endblock %}

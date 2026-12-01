@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Vérifier mon compte</h1>
+<p>Ocabif n'est ouvert qu'à de vrais étudiants. Cela nous permet d'offrir un lieu où l'on peut se faire confiance. Voici les deux étapes :</p>
+
+<ol class="etapes">
+  <li class="etape {% if profil.telephone_verifie %}etape-ok{% endif %}">
+    <h2>1. Confirmer mon téléphone {% if profil.telephone_verifie %}<span class="badge badge-ok">✔ Fait</span>{% endif %}</h2>
+    {% if profil.telephone_verifie %}
+      <p>Numéro confirmé : <strong>{{ profil.telephone }}</strong></p>
+    {% else %}
+      <p>Votre numéro : <strong>{{ profil.telephone }}</strong></p>
+      {% if demande_verif %}
+        <p>Une ancienne demande est toujours en cours. Envoyez ce message depuis votre téléphone {{ profil.telephone }} à l’un des numéros de l’équipe :</p>
+        <p class="code-verif">{{ demande_verif.code }}</p>
+        <div class="actions canaux">{% for c in canaux %}<a class="btn {% if c.type == 'whatsapp' %}btn-whatsapp{% else %}btn-secondaire{% endif %}" href="{{ c.lien }}" {% if c.type == 'whatsapp' %}target="_blank" rel="noopener"{% endif %}>{{ c.libelle }}</a>{% endfor %}</div>
+        <p class="discret">Cette demande utilise l’ancien parcours et reste traitable par l’équipe.</p>
+      {% elif code_en_cours %}
+        <p class="alerte alerte-info">Votre demande a été transmise à l’équipe. Nous allons vous envoyer votre code à 6 chiffres directement sur WhatsApp. Le code expire dans {{ code_en_cours.expire_le|timeuntil }}.</p>
+        <form method="post" class="formulaire formulaire-ligne">
+          {% csrf_token %}<input type="hidden" name="etape" value="verifier_code">
+          {% include "partials/champ.html" with champ=code_form.code %}
+          <button class="btn btn-accent" type="submit">Vérifier mon numéro</button>
+        </form>
+        <p class="discret">Vous n’avez pas encore reçu le message ? Vérifiez que votre numéro WhatsApp est correct, puis patientez quelques instants. Un nouveau code pourra être demandé après le délai de sécurité.</p>
+      {% else %}
+        {% if derniere_refusee %}<p class="alerte alerte-error">Votre dernière demande de vérification a été refusée. Contactez l’équipe si vous pensez qu’il s’agit d’une erreur.</p>{% endif %}
+        <p>Appuyez sur le bouton ci-dessous. OCABIF générera automatiquement un code sécurisé. Un administrateur vous le transmettra manuellement sur WhatsApp.</p>
+        <form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="etape" value="envoyer_code"><button class="btn btn-accent" type="submit">Demander mon code WhatsApp</button></form>
+      {% endif %}
+    {% endif %}
+  </li>
+
+  <li class="etape {% if profil.statut_verification == 'verifie' %}etape-ok{% endif %}">
+    <h2>2. Envoyer ma carte d'étudiant
+      {% if profil.statut_verification == 'verifie' %}<span class="badge badge-ok">✔ Vérifiée</span>
+      {% elif profil.statut_verification == 'en_attente' %}<span class="badge badge-warning">⏳ En attente</span>
+      {% elif profil.statut_verification == 'refuse' %}<span class="badge badge-danger">Refusée</span>{% endif %}</h2>
+    {% if profil.statut_verification == 'verifie' %}
+      <p>Vous êtes <strong>étudiant vérifié</strong>. Votre photo a été supprimée de nos serveurs après contrôle.</p>
+    {% else %}
+      {% if profil.statut_verification == 'en_attente' %}
+        <p>Votre carte est en cours de contrôle (en général sous 24 h). En attendant, vous pouvez <a href="{% url 'annonces:creer' %}">préparer vos annonces en brouillon</a>.</p>
+      {% elif profil.statut_verification == 'refuse' %}
+        <p class="alerte alerte-error">Votre dossier a été refusé : {{ profil.motif_refus }}. Vous pouvez renvoyer une photo corrigée.</p>
+      {% endif %}
+      <p class="discret">Envoyez la photo du recto de votre carte, nette et lisible. Elle n'est vue que par l'équipe, <strong>jamais par les autres membres</strong>, et elle est <strong>supprimée dès la validation</strong>. Nous ne gardons que le résultat (« vérifié le … »).</p>
+      <form method="post" enctype="multipart/form-data" class="formulaire">{% csrf_token %}<input type="hidden" name="etape" value="carte">
+        {% include "partials/champ.html" with champ=carte_form.carte %}
+        <button class="btn btn-accent" type="submit">{% if profil.statut_verification == 'en_attente' %}Remplacer la photo{% else %}Envoyer ma carte{% endif %}</button>
+      </form>
+    {% endif %}
+  </li>
+</ol>
+{% endblock %}

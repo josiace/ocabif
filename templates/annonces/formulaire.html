@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{% if annonce %}Modifier l'annonce{% else %}Publier une annonce{% endif %}</h1>
+
+{% if user.profil.suspendu %}
+  <p class="alerte alerte-error">Votre compte est suspendu : vous pouvez enregistrer des brouillons mais pas publier.</p>
+{% elif not user.profil.est_verifie %}
+  <p class="alerte alerte-info">Votre compte n'est pas encore vérifié : vous pouvez préparer votre annonce en <strong>brouillon</strong>. Elle sera publiable dès la validation. <a href="{% url 'comptes:verification' %}">Vérifier mon compte</a></p>
+{% endif %}
+
+<form class="formulaire" method="post" enctype="multipart/form-data" data-max-photos="{{ MAX_PHOTOS }}">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include "partials/champ.html" with champ=form.titre %}
+  {% include "partials/champ.html" with champ=form.categorie %}
+  {% include "partials/champ.html" with champ=form.description %}
+  <div class="ligne-2">
+    {% include "partials/champ.html" with champ=form.prix %}
+    <div class="groupe"><label for="{{ form.negociable.id_for_label }}">{{ form.negociable.label }}</label><label class="case">{{ form.negociable }} Oui</label></div>
+  </div>
+  {% include "partials/champ.html" with champ=form.etat %}
+  <div class="ligne-2">
+    {% include "partials/champ.html" with champ=form.ville %}
+    {% include "partials/champ.html" with champ=form.lieu %}
+  </div>
+
+  <fieldset class="groupe">
+    <legend>Photos (jusqu'à {{ MAX_PHOTOS }}) — la première sert de couverture</legend>
+    {% if photos %}
+    <ul class="photos-existantes">
+      {% for photo in photos %}
+      <li><img src="{{ photo.image.url }}" alt="{{ photo.alt }}" width="96" height="96" loading="lazy">
+        <label class="case"><input type="checkbox" name="supprimer_photos" value="{{ photo.pk }}"> Supprimer</label></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <input id="photos" class="champ" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple>
+    <small class="aide">Photos nettes, en pleine lumière. Elles sont compressées automatiquement pour charger vite.</small>
+    <ul id="apercu-photos" class="photos-existantes"></ul>
+  </fieldset>
+
+  <details class="interdits">
+    <summary>Objets interdits</summary>
+    <p>Médicaments et produits de santé réglementés, armes, drogues, documents officiels (cartes, diplômes), objets volés, contenus pour adultes, animaux. Toute annonce signalée peut être supprimée sans préavis.</p>
+  </details>
+
+  <div class="actions">
+    <button class="btn btn-accent" type="submit" name="action" value="publier">Publier l'annonce</button>
+    <button class="btn btn-secondaire" type="submit" name="action" value="brouillon">Enregistrer en brouillon</button>
+  </div>
+</form>
+{% endblock %}

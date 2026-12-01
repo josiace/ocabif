@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="ariane"><a href="{% url 'comptes:gestion' %}">Gestion</a> › Validations</p>
+<h1>Dossiers à valider ({{ profils|length }})</h1>
+{% for profil in profils %}
+<article class="dossier">
+  <div class="dossier-image"><a href="{% url 'comptes:carte_image' profil.pk %}" target="_blank" rel="noopener"><img src="{% url 'comptes:carte_image' profil.pk %}" alt="Carte de {{ profil.utilisateur.get_full_name }}" loading="lazy"></a></div>
+  <div class="dossier-infos">
+    <h2>{{ profil.utilisateur.get_full_name }}</h2>
+    <p>{{ profil.get_faculte_display }}<br>{{ profil.utilisateur.email }} · {{ profil.telephone }}{% if profil.telephone_verifie %} ✔{% else %} <span class="badge badge-warning">tél. non vérifié</span> <a href="{% url 'comptes:gestion_telephones' %}?q={{ profil.telephone|cut:'+' }}">voir les messages</a>{% endif %}<br>
+    <span class="discret">Envoyé le {{ profil.date_soumission|date:"j F Y à H:i" }}</span></p>
+    <p class="discret">Vérifiez : le nom correspond, l'année universitaire est en cours, la carte est lisible.</p>
+    <div class="actions">
+      <form method="post" action="{% url 'comptes:valider' profil.pk %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Valider</button></form>
+      <form method="post" action="{% url 'comptes:refuser' profil.pk %}" class="formulaire-ligne">{% csrf_token %}
+        <input class="champ" name="motif" placeholder="Motif du refus (ex. photo floue)" maxlength="200" required>
+        <button class="btn btn-danger" type="submit">Refuser</button></form>
+    </div>
+  </div>
+</article>
+{% empty %}<div class="vide"><p>Aucun dossier en attente 🎉</p></div>{% endfor %}
+{% endblock %}

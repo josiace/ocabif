@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load ocabif pub_tags %}
+{% block content %}
+<section class="succes">
+  <h1>🎉 Votre annonce est en ligne</h1>
+  <p><strong>{{ annonce.titre }}</strong> est visible par tous les membres. Vous serez prévenu(e) par e-mail à chaque nouveau message.</p>
+  <p><strong>Astuce :</strong> partagez-la dans votre groupe de promo : c'est le moyen le plus rapide de la vendre.</p>
+  {% partager annonce.titre annonce.texte_partage annonce.get_absolute_url %}
+  {% if demandes_liees %}
+  <div class="alerte alerte-info">
+    <p><strong>{% icone "search" %} Ces personnes cherchent peut-être votre objet</strong></p>
+    <ul>{% for d in demandes_liees %}<li><a href="{{ d.get_absolute_url }}">{{ d.titre }}</a>{% if d.budget_max %} — budget {{ d.budget_max|fcfa }}{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <p><a class="btn btn-accent" href="{{ annonce.get_absolute_url }}">Voir mon annonce</a>
+     <a class="btn btn-secondaire" href="{% url 'annonces:creer' %}">En publier une autre</a>
+     <a class="btn btn-secondaire" href="{% url 'annonces:mes_annonces' %}">Mes annonces</a></p>
+</section>
+{% cartes_pub "apres_publication" 3 %}
+{% endblock %}

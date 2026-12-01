@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="texte">
+<h1>Politique de confidentialité</h1>
+<p class="discret">Version de départ à faire relire avant le lancement public (conformité à la loi malienne sur la protection des données personnelles).</p>
+<h2>Données collectées</h2>
+<ul><li><strong>Compte</strong> : nom, e-mail, téléphone, faculté.</li>
+<li><strong>Carte d'étudiant</strong> : photo vue uniquement par l'équipe, <strong>supprimée dès la validation</strong>. Nous ne conservons que le résultat (vérifié ou non, et la date).</li>
+<li><strong>Activité</strong> : annonces, messages, ventes et avis, nécessaires au fonctionnement du service et à l'arbitrage des litiges.</li></ul>
+<h2>Ce qui est public</h2><p>Votre prénom et l'initiale de votre nom, votre faculté, votre note et vos annonces. Votre téléphone et votre e-mail ne sont jamais affichés.</p>
+<h2>Utilisation</h2><p>Faire fonctionner Ocabif, prévenir la fraude et améliorer le service (statistiques agrégées : catégories, prix, délais de vente). Vos données ne sont pas vendues.</p>
+<h2>Vos droits</h2><p>Vous pouvez demander l'accès, la correction ou la suppression de vos données à {{ CONTACT_EMAIL }}.</p>
+</article>
+{% endblock %}

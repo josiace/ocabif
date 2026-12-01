@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="ariane"><a href="{% url 'comptes:gestion' %}">Gestion</a> › Alertes</p>
+<h1>Membres à surveiller</h1>
+<p class="discret">Le système propose, vous décidez : aucune suspension n'est automatique.</p>
+{% for a in alertes %}
+<article class="dossier">
+  <div class="dossier-infos">
+    <h2>{{ a.utilisateur.get_full_name|default:a.utilisateur.username }} <span class="discret">({{ a.utilisateur.profil.avertissements }} avertissement{{ a.utilisateur.profil.avertissements|pluralize }})</span></h2>
+    <p>{{ a.raisons|join:" · " }}</p>
+    <p><a href="{% url 'comptes:profil_public' a.utilisateur.pk %}" target="_blank">Voir le profil</a></p>
+    <div class="actions">
+      <form method="post" action="{% url 'comptes:avertir' a.utilisateur.pk %}">{% csrf_token %}<button class="btn btn-secondaire" type="submit">Envoyer un avertissement</button></form>
+      <form method="post" action="{% url 'comptes:suspendre' a.utilisateur.pk %}" class="formulaire-ligne" data-confirmer="Suspendre ce compte ? (réversible)">{% csrf_token %}
+        <input class="champ" name="motif" placeholder="Motif de la suspension" maxlength="200" required>
+        <button class="btn btn-danger" type="submit">Suspendre</button></form>
+    </div>
+  </div>
+</article>
+{% empty %}<div class="vide"><p>Aucun membre ne dépasse les seuils d'alerte.</p></div>{% endfor %}
+
+<h2>Comptes suspendus</h2>
+{% for p in suspendus %}
+<article class="gestion-ligne"><div class="gestion-infos"><strong>{{ p.utilisateur.get_full_name }}</strong><br><span class="discret">{{ p.motif_suspension }} — depuis le {{ p.date_suspension|date:"j F Y" }}</span></div>
+  <div class="gestion-actions"><form method="post" action="{% url 'comptes:lever_suspension' p.utilisateur.pk %}">{% csrf_token %}<button class="btn btn-petit btn-secondaire" type="submit">Lever la suspension</button></form></div></article>
+{% empty %}<p class="discret">Aucun compte suspendu.</p>{% endfor %}
+{% endblock %}

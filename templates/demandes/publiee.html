@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load ocabif pub_tags %}
+{% block content %}
+<section class="succes">
+  <h1>🔎 Votre recherche est en ligne</h1>
+  <p><strong>{{ demande.titre }}</strong> est visible par tous les membres pendant {{ DEMANDE_DUREE_JOURS }} jours. Les vendeurs vous répondront dans votre messagerie : vous serez prévenu(e) par e-mail.</p>
+  <p><strong>Astuce :</strong> partagez-la dans votre groupe de promo, c'est le moyen le plus rapide de trouver.</p>
+  {% partager demande.titre demande.texte_partage demande.get_absolute_url %}
+  <p><a class="btn btn-accent" href="{{ demande.get_absolute_url }}">Voir ma recherche</a>
+     <a class="btn btn-secondaire" href="{% url 'demandes:mes_demandes' %}">Mes recherches</a></p>
+</section>
+{% cartes_pub "apres_publication" 3 %}
+{% endblock %}

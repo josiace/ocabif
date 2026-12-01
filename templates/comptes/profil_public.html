@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load ocabif %}
+{% block content %}
+<section class="profil-tete">
+  <h1>{{ profil.nom_public }} {% if profil.est_verifie %}<span class="badge badge-ok">✔ Étudiant vérifié</span>{% endif %}</h1>
+  <p class="discret">{{ profil.get_faculte_display }} · membre depuis {{ profil.date_inscription|date:"F Y" }}</p>
+  <p class="reputation">
+    {% if nb_avis %}{{ moyenne|etoiles }} <strong>{{ moyenne|note_fr }}</strong> · {{ nb_avis }} avis{% else %}<span class="badge">Nouveau membre</span>{% endif %}
+    · {{ nb_ventes }} vente{{ nb_ventes|pluralize }}
+  </p>
+  {% if user.is_authenticated and user.pk != membre.pk %}<p class="discret"><a href="{% url 'comptes:signaler' 'membre' membre.pk %}">Signaler ce membre</a></p>{% endif %}
+</section>
+
+<section><h2>Annonces en ligne</h2>
+  {% if annonces %}<div class="grille">{% for annonce in annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>{% else %}<p class="discret">Aucune annonce en ligne.</p>{% endif %}
+</section>
+
+<section><h2>Avis</h2>
+  {% for a in avis %}
+    <article class="avis"><p>{{ a.etoiles|etoiles }} <strong>{{ a.auteur.profil.nom_public }}</strong> <span class="discret">· {{ a.vente.annonce.titre }}</span>
+      {% if user.is_authenticated and user.pk != a.auteur_id %}<a class="discret" href="{% url 'comptes:signaler' 'avis' a.pk %}">Signaler</a>{% endif %}</p>
+      {% if a.commentaire %}<p>{{ a.commentaire }}</p>{% endif %}</article>
+  {% empty %}<p class="discret">Pas encore d'avis publics.</p>{% endfor %}
+</section>
+{% endblock %}

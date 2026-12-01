@@ -1,0 +1,11 @@
+{% load ocabif %}
+<section class="partage" data-partage data-titre="{{ titre }}" data-texte="{{ texte }}" data-url="{{ url }}" aria-label="Partager">
+  <p class="partage-titre">{% icone "share-2" %} Partager</p>
+  <ul class="partage-liste">
+    <li><a class="btn btn-petit btn-whatsapp" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
+    <li><a class="btn btn-petit btn-secondaire" href="{{ telegram }}" target="_blank" rel="noopener noreferrer">Telegram</a></li>
+    <li><a class="btn btn-petit btn-secondaire" href="{{ facebook }}" target="_blank" rel="noopener noreferrer">Facebook</a></li>
+    <li><button class="btn btn-petit btn-secondaire" type="button" data-copier>{% icone "copy" %} <span data-copier-texte>Copier le lien</span></button></li>
+    <li><button class="btn btn-petit btn-secondaire" type="button" data-partage-natif hidden>{% icone "share-2" %} Plus…</button></li>
+  </ul>
+</section>

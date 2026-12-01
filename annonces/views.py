@@ -1,0 +1,386 @@
+import json
+import uuid
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import F, Q
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.safestring import mark_safe
+from django.views.decorators.cache import cache_control
+from django.views.decorators.http import require_POST
+
+from avis import services as ventes
+from avis.services import stats_utilisateur
+from comptes.decorators import verifie_requis
+from demandes.models import Demande, demandes_pour_annonce
+from messagerie.models import Conversation
+
+from .apercu import apercu_annonce
+from .forms import AnnonceForm, RechercheForm, valider_photos
+from .models import Annonce, Categorie, PhotoAnnonce
+
+
+# ---------- SEO : utilitaires ----------
+
+def _url_absolue(chemin):
+    return settings.SITE_URL + chemin
+
+
+def _jsonld(*objets):
+    """Sérialise des objets JSON-LD de façon sûre pour une balise <script>."""
+    return mark_safe("\n".join(
+        '<script type="application/ld+json">' + json.dumps(o, ensure_ascii=False).replace("<", "\\u003c") + "</script>"
+        for o in objets
+    ))
+
+
+def _fil_ariane(*elements):
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": nom, "item": _url_absolue(chemin)}
+            for i, (nom, chemin) in enumerate(elements)
+        ],
+    }
+
+
+# ---------- pages publiques ----------
+
+def accueil(request):
+    recentes = Annonce.objects.publiees().complet()[:12]
+    categories = Categorie.objects.filter(parent__isnull=True).prefetch_related("enfants")
+    jsonld = _jsonld({
+        "@context": "https://schema.org", "@type": "WebSite", "name": settings.SITE_NAME, "url": settings.SITE_URL + "/",
+        "potentialAction": {
+            "@type": "SearchAction",
+            "target": {"@type": "EntryPoint", "urlTemplate": settings.SITE_URL + "/annonces/?q={recherche}"},
+            "query-input": "required name=recherche",
+        },
+    })
+    return render(request, "annonces/accueil.html", {
+        "annonces": recentes, "categories": categories, "jsonld": jsonld,
+        "demandes": Demande.objects.actives().complet()[:6],
+        "meta_title": "Ocabif — Achetez et vendez d'occasion entre étudiants à Bamako",
+        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : petites annonces d'occasion entre étudiants vérifiés au Mali. Gratuit, sûr, local.",
+        "canonical": _url_absolue("/"),
+    })
+
+
+def _liste(request, categorie=None):
+    form = RechercheForm(request.GET)
+    form.is_valid()
+    d = form.cleaned_data if form.is_valid() else {}
+    qs = Annonce.objects.publiees().complet()
+
+    if categorie:
+        qs = qs.filter(categorie_id__in=categorie.ids_avec_enfants())
+    elif d.get("categorie"):
+        cat = Categorie.objects.filter(slug=d["categorie"]).first()
+        if cat:
+            qs = qs.filter(categorie_id__in=cat.ids_avec_enfants())
+    if d.get("q"):
+        for mot in d["q"].split():
+            qs = qs.filter(Q(titre__icontains=mot) | Q(description__icontains=mot))
+    if d.get("prix_min") is not None:
+        qs = qs.filter(prix__gte=d["prix_min"])
+    if d.get("prix_max") is not None:
+        qs = qs.filter(prix__lte=d["prix_max"])
+    if d.get("etat"):
+        qs = qs.filter(etat=d["etat"])
+    if d.get("lieu"):
+        qs = qs.filter(Q(lieu__icontains=d["lieu"]) | Q(ville__icontains=d["lieu"]))
+    tri = d.get("tri")
+    qs = qs.order_by({"prix_asc": "prix", "prix_desc": "-prix"}.get(tri, "-date_publication"))
+
+    page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
+    filtres_actifs = any(d.get(k) for k in ("q", "prix_min", "prix_max", "etat", "lieu", "tri")) or (
+        categorie is None and d.get("categorie")
+    )
+
+    if categorie:
+        titre_seo = f"{categorie.nom} d'occasion à Bamako — annonces entre étudiants | Ocabif"
+        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion à Bamako, vendues par des étudiants vérifiés."
+        chemin = categorie.get_absolute_url()
+        ariane = _fil_ariane(("Accueil", "/"), ("Annonces", "/annonces/"), (categorie.nom, chemin))
+    else:
+        titre_seo = "Toutes les annonces d'occasion entre étudiants | Ocabif"
+        description = "Parcourez les annonces d'occasion publiées par des étudiants vérifiés au Mali : livres, électronique, vêtements, mobilier."
+        chemin = "/annonces/"
+        ariane = _fil_ariane(("Accueil", "/"), ("Annonces", chemin))
+    if request.GET.get("q"):
+        titre_seo = f"« {request.GET['q'][:40]} » — recherche d'annonces | Ocabif"
+    canonical = _url_absolue(chemin) + (f"?page={page.number}" if page.number > 1 and not filtres_actifs else "")
+
+    return render(request, "annonces/liste.html", {
+        "page": page, "form": form, "categorie": categorie,
+        "categories": Categorie.objects.filter(parent__isnull=True).prefetch_related("enfants"),
+        "total": page.paginator.count,
+        "robots": "noindex,follow" if filtres_actifs else "index,follow",
+        "meta_title": titre_seo, "meta_description": description, "canonical": canonical,
+        "jsonld": _jsonld(ariane),
+    })
+
+
+def liste(request):
+    return _liste(request)
+
+
+def categorie(request, slug):
+    return _liste(request, get_object_or_404(Categorie, slug=slug))
+
+
+def detail(request, slug, pk):
+    annonce = get_object_or_404(Annonce.objects.complet(), pk=pk)
+    proprietaire = request.user.is_authenticated and request.user.pk == annonce.vendeur_id
+    if annonce.statut not in (Annonce.PUBLIEE, Annonce.VENDUE) and not (proprietaire or request.user.is_staff):
+        raise Http404
+    if slug != annonce.slug:
+        return redirect(annonce.get_absolute_url(), permanent=True)  # URL canonique
+
+    if annonce.est_publiee and not proprietaire:
+        Annonce.objects.filter(pk=pk).update(vues=F("vues") + 1)
+
+    conversation = None
+    if request.user.is_authenticated and not proprietaire:
+        conversation = Conversation.objects.filter(annonce=annonce, acheteur=request.user).first()
+
+    canonical = _url_absolue(annonce.get_absolute_url())
+    photos = list(annonce.photos.all())
+    images = [_url_absolue(p.image.url) if p.image.url.startswith("/") else p.image.url for p in photos]
+    disponibilite = "https://schema.org/InStock" if annonce.est_publiee else "https://schema.org/SoldOut"
+    produit = {
+        "@context": "https://schema.org", "@type": "Product",
+        "name": annonce.titre, "description": annonce.description_courte, "image": images,
+        "category": annonce.categorie.nom,
+        "itemCondition": "https://schema.org/NewCondition" if annonce.etat == "neuf" else "https://schema.org/UsedCondition",
+        "offers": {
+            "@type": "Offer", "url": canonical, "price": annonce.prix, "priceCurrency": "XOF",
+            "availability": disponibilite,
+            "seller": {"@type": "Person", "name": annonce.vendeur.profil.nom_public},
+        },
+    }
+    ariane = _fil_ariane(
+        ("Accueil", "/"), ("Annonces", "/annonces/"),
+        (annonce.categorie.nom, annonce.categorie.get_absolute_url()), (annonce.titre, annonce.get_absolute_url()),
+    )
+    prix_txt = "gratuit" if annonce.prix == 0 else f"{annonce.prix:,}".replace(",", " ") + " FCFA"
+    statut_txt = "VENDU — " if annonce.est_vendue else ""
+
+    moyenne, nb_avis = stats_utilisateur(annonce.vendeur)
+    return render(request, "annonces/detail.html", {
+        "annonce": annonce, "photos": photos, "proprietaire": proprietaire, "conversation": conversation,
+        "moyenne": moyenne, "nb_avis": nb_avis,
+        "similaires": Annonce.objects.publiees().complet().filter(categorie=annonce.categorie).exclude(pk=pk)[:4],
+        "meta_title": f"{statut_txt}{annonce.titre} — {prix_txt} | Occasion à {annonce.ville} | Ocabif",
+        "meta_description": annonce.description_courte, "canonical": canonical,
+        "og_image": _url_absolue(reverse("annonces:apercu", args=[annonce.pk])), "og_type": "product",
+        "demandes_liees": demandes_pour_annonce(annonce) if proprietaire and annonce.est_publiee else [],
+        "robots": "index,follow" if annonce.statut in (Annonce.PUBLIEE, Annonce.VENDUE) else "noindex,nofollow",
+        "jsonld": _jsonld(produit, ariane),
+    })
+
+
+# ---------- gestion de ses annonces ----------
+
+def _enregistrer_photos(annonce, fichiers):
+    ordre = annonce.photos.count()
+    for contenu in fichiers:
+        photo = PhotoAnnonce(annonce=annonce, ordre=ordre)
+        photo.image.save(f"{uuid.uuid4().hex}.webp", contenu, save=True)
+        ordre += 1
+
+
+def _traiter_formulaire(request, form, annonce=None):
+    """Valide formulaire + photos, enregistre, applique l'action (brouillon / publier)."""
+    fichiers = request.FILES.getlist("photos")
+    supprimer = [int(i) for i in request.POST.getlist("supprimer_photos") if i.isdigit()]
+    deja = 0
+    if annonce is not None:
+        deja = annonce.photos.exclude(pk__in=supprimer).count()
+    try:
+        nouvelles = valider_photos(fichiers, deja)
+    except ValidationError as erreur:
+        form.add_error(None, erreur)
+        return None
+    if not form.is_valid():
+        return None
+
+    publier = request.POST.get("action") == "publier"
+    with transaction.atomic():
+        objet = form.save(commit=False)
+        objet.vendeur = request.user
+        if objet.pk is None:
+            objet.statut = Annonce.BROUILLON
+        objet.save()
+        if supprimer:
+            objet.photos.filter(pk__in=supprimer).delete()
+        _enregistrer_photos(objet, nouvelles)
+
+    if publier:
+        if not request.user.profil.peut_agir:
+            messages.warning(
+                request,
+                "Annonce enregistrée en brouillon : elle sera publiable dès que votre compte sera vérifié.",
+            )
+        elif not objet.photos.exists():
+            messages.warning(request, "Ajoutez au moins une photo pour publier. L'annonce reste en brouillon.")
+        elif objet.statut == Annonce.SUSPENDUE:
+            messages.error(request, "Cette annonce est suspendue par la modération.")
+        else:
+            objet.publier()
+            messages.success(request, "Votre annonce est en ligne !")
+            return redirect("annonces:publiee", pk=objet.pk)
+    else:
+        messages.success(request, "Brouillon enregistré.")
+    return redirect("annonces:mes_annonces")
+
+
+@login_required
+def creer(request):
+    form = AnnonceForm(request.POST or None)
+    if request.method == "POST":
+        reponse = _traiter_formulaire(request, form)
+        if reponse:
+            return reponse
+    return render(request, "annonces/formulaire.html", {
+        "form": form, "annonce": None, "photos": [], "meta_title": "Publier une annonce",
+    })
+
+
+@login_required
+def modifier(request, pk):
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user)
+    if annonce.statut == Annonce.VENDUE:
+        messages.info(request, "Une annonce vendue ne peut plus être modifiée.")
+        return redirect("annonces:mes_annonces")
+    form = AnnonceForm(request.POST or None, instance=annonce)
+    if request.method == "POST":
+        reponse = _traiter_formulaire(request, form, annonce)
+        if reponse:
+            return reponse
+    return render(request, "annonces/formulaire.html", {
+        "form": form, "annonce": annonce, "photos": annonce.photos.all(), "meta_title": "Modifier l'annonce",
+    })
+
+
+@login_required
+def mes_annonces(request):
+    annonces = request.user.annonces.all().prefetch_related("photos").order_by("-date_modification")
+    return render(request, "annonces/mes_annonces.html", {"annonces": annonces, "meta_title": "Mes annonces"})
+
+
+@login_required
+def publiee(request, pk):
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user, statut=Annonce.PUBLIEE)
+    return render(request, "annonces/publiee.html", {
+        "annonce": annonce, "demandes_liees": demandes_pour_annonce(annonce), "meta_title": "Annonce publiée",
+    })
+
+
+@cache_control(public=True, max_age=3600)
+def apercu(request, pk):
+    """Image de partage 1200×630 (JPEG) : photo + prix + titre, pour WhatsApp et Facebook."""
+    annonce = get_object_or_404(Annonce.objects.publiques().complet(), pk=pk)
+    return HttpResponse(apercu_annonce(annonce), content_type="image/jpeg")
+
+
+@verifie_requis
+@require_POST
+def publier(request, pk):
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user)
+    if annonce.statut != Annonce.BROUILLON:
+        messages.info(request, "Cette annonce n'est pas un brouillon.")
+    elif not annonce.photos.exists():
+        messages.warning(request, "Ajoutez au moins une photo avant de publier.")
+        return redirect("annonces:modifier", pk=pk)
+    else:
+        annonce.publier()
+        return redirect("annonces:publiee", pk=pk)
+    return redirect("annonces:mes_annonces")
+
+
+@login_required
+@require_POST
+def depublier(request, pk):
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user, statut=Annonce.PUBLIEE)
+    annonce.statut = Annonce.BROUILLON
+    annonce.save(update_fields=["statut", "date_modification", "slug"])
+    for conversation in annonce.conversations.filter(statut=Conversation.OUVERTE):
+        conversation.fermer(Conversation.MOTIF_SUSPENDU, "Le vendeur a retiré cette annonce.", notifier=conversation.acheteur)
+    messages.success(request, "Annonce retirée (repassée en brouillon).")
+    return redirect("annonces:mes_annonces")
+
+
+@login_required
+@require_POST
+def supprimer(request, pk):
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user, statut=Annonce.BROUILLON)
+    annonce.delete()
+    messages.success(request, "Brouillon supprimé.")
+    return redirect("annonces:mes_annonces")
+
+
+@verifie_requis
+def vendu(request, pk):
+    """Le vendeur marque l'annonce vendue : choisit l'acheteur parmi ceux qui ont discuté, ou « ailleurs »."""
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user)
+    if not annonce.est_publiee:
+        messages.info(request, "Seule une annonce en ligne peut être marquée comme vendue.")
+        return redirect("annonces:mes_annonces")
+    conversations = annonce.conversations.select_related("acheteur__profil")
+
+    if request.method == "POST":
+        choix = request.POST.get("acheteur", "")
+        try:
+            if choix == "ailleurs":
+                ventes.vendre_ailleurs(annonce)
+                messages.success(request, "Annonce marquée comme vendue (hors Ocabif).")
+            else:
+                conversation = conversations.filter(acheteur_id=int(choix)).first() if choix.isdigit() else None
+                if conversation is None:
+                    raise ventes.ErreurVente("Choisissez un acheteur dans la liste.")
+                ventes.enregistrer_vente(annonce, conversation.acheteur)
+                messages.success(request, "Vente confirmée. N'oubliez pas de noter l'acheteur après la remise de l'objet.")
+            return redirect("annonces:vente_ok", pk=pk)
+        except ventes.ErreurVente as erreur:
+            messages.error(request, str(erreur))
+    return render(request, "annonces/vendu.html", {"annonce": annonce, "conversations": conversations, "meta_title": "Marquer comme vendu"})
+
+
+@login_required
+def vente_ok(request, pk):
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user, statut=Annonce.VENDUE)
+    return render(request, "annonces/vente_ok.html", {"annonce": annonce, "vente": annonce.ventes.filter(annulee=False).first(), "meta_title": "Vente confirmée"})
+
+
+@login_required
+@require_POST
+def annuler_vente(request, pk):
+    annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user)
+    try:
+        ventes.annuler_vente(annonce)
+        messages.success(request, "Vente annulée : l'annonce est de nouveau en ligne.")
+    except ventes.ErreurVente as erreur:
+        messages.error(request, str(erreur))
+    return redirect("annonces:mes_annonces")
+
+
+# ---------- robots / erreurs ----------
+
+def robots_txt(request):
+    return render(request, "robots.txt", {"SITE_URL": settings.SITE_URL}, content_type="text/plain; charset=utf-8")
+
+
+def erreur_404(request, exception=None):
+    return render(request, "404.html", {"meta_title": "Page introuvable", "robots": "noindex"}, status=404)
+
+
+def erreur_500(request):
+    return render(request, "500.html", {"meta_title": "Erreur", "robots": "noindex"}, status=500)

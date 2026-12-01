@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="carte-formulaire">
+  <h1>Noter {{ cible.profil.nom_public }}</h1>
+  <p class="discret">À propos de « {{ vente.annonce.titre }} ». Votre avis reste caché tant que l'autre personne n'a pas noté (ou pendant 7 jours maximum), pour que chacun puisse être honnête sans crainte de représailles.</p>
+  <form class="formulaire" method="post">{% csrf_token %}
+    <fieldset class="groupe"><legend>{{ form.etoiles.label }}</legend>
+      <div class="notation">{% for radio in form.etoiles %}<label class="choix-etoile">{{ radio.tag }}<span>{{ radio.choice_label }} ★</span></label>{% endfor %}</div>
+      {% for erreur in form.etoiles.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </fieldset>
+    {% include "partials/champ.html" with champ=form.commentaire %}
+    <button class="btn btn-accent" type="submit">Publier mon avis</button>
+    <a class="btn btn-secondaire" href="{% url 'comptes:mon_compte' %}">Plus tard</a>
+  </form>
+</section>
+{% endblock %}

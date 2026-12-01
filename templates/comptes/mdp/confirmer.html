@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="carte-formulaire"><h1>Nouveau mot de passe</h1>
+{% if validlink %}
+<form class="formulaire" method="post">{% csrf_token %}{% include "partials/champ.html" with champ=form.new_password1 %}{% include "partials/champ.html" with champ=form.new_password2 %}<button class="btn btn-accent btn-plein" type="submit">Enregistrer</button></form>
+{% else %}<p class="alerte alerte-error">Ce lien n'est plus valide. <a href="{% url 'comptes:mdp_oublie' %}">Demander un nouveau lien</a></p>{% endif %}</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="carte-formulaire">
+  <h1>Créer un compte étudiant</h1>
+  <p class="discret">Deux vérifications suivent l'inscription : un code SMS, puis votre carte d'étudiant (supprimée après validation).</p>
+  <form class="formulaire" method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="ligne-2">
+      {% include "partials/champ.html" with champ=form.first_name %}
+      {% include "partials/champ.html" with champ=form.last_name %}
+    </div>
+    {% include "partials/champ.html" with champ=form.email %}
+    {% include "partials/champ.html" with champ=form.telephone %}
+    {% include "partials/champ.html" with champ=form.faculte %}
+    {% include "partials/champ.html" with champ=form.password1 %}
+    {% include "partials/champ.html" with champ=form.password2 %}
+    <div class="groupe{% if form.accepte.errors %} groupe-erreur{% endif %}">
+      <label class="case">{{ form.accepte }} J'accepte les <a href="{% url 'annonces:conditions' %}" target="_blank">conditions d'utilisation</a> et la <a href="{% url 'annonces:confidentialite' %}" target="_blank">politique de confidentialité</a></label>
+      {% for erreur in form.accepte.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </div>
+    <button class="btn btn-accent btn-plein" type="submit">Créer mon compte</button>
+  </form>
+  <p>Déjà inscrit(e) ? <a href="{% url 'comptes:connexion' %}">Se connecter</a></p>
+</section>
+{% endblock %}

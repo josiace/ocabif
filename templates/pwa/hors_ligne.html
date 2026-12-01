@@ -1,0 +1,21 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hors ligne — {{ SITE_NAME }}</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1b1f4a">
+  <link rel="stylesheet" href="{% static 'css/ocabif.css' %}">
+</head>
+<body>
+  <main class="hors-ligne">
+    <div class="hors-ligne-carte">
+      <img src="{% static 'icons/icon-192.png' %}" width="96" height="96" alt="">
+      <h1>Pas de connexion</h1>
+      <p>Impossible de joindre {{ SITE_NAME }} pour le moment. Vérifiez votre réseau, puis réessayez. Les annonces que vous avez déjà consultées restent disponibles.</p>
+      <p><button class="btn btn-accent" type="button" onclick="location.reload()">Réessayer</button></p>
+    </div>
+  </main>
+</body>
+</html>

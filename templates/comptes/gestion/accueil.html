@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Gestion</h1>
+<section class="tuiles">
+  <a class="tuile {% if nb_validations %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_validations' %}"><strong>{{ nb_validations }}</strong><span>validation{{ nb_validations|pluralize }} en attente</span></a>
+  <a class="tuile {% if nb_telephones %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_telephones' %}"><strong>{{ nb_telephones }}</strong><span>téléphone{{ nb_telephones|pluralize }} à confirmer</span></a>
+  <a class="tuile {% if nb_signalements %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_signalements' %}"><strong>{{ nb_signalements }}</strong><span>signalement{{ nb_signalements|pluralize }} à traiter</span></a>
+  <a class="tuile {% if nb_alertes %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_alertes' %}"><strong>{{ nb_alertes }}</strong><span>membre{{ nb_alertes|pluralize }} à surveiller</span></a>
+</section>
+<section class="tuiles">
+  <div class="tuile"><strong>{{ nb_membres }}</strong><span>membres</span></div>
+  <div class="tuile"><strong>{{ nb_annonces }}</strong><span>annonces en ligne</span></div>
+  <div class="tuile"><strong>{{ nb_ventes }}</strong><span>ventes confirmées</span></div>
+</section>
+<p><a class="btn btn-secondaire" href="{% url 'admin:index' %}">Administration complète</a></p>
+{% endblock %}

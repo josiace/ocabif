@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load ocabif %}
+{% block content %}
+<nav class="ariane" aria-label="Fil d'Ariane"><a href="{% url 'annonces:accueil' %}">Accueil</a> › <span>Je cherche</span></nav>
+
+<nav class="bascule" aria-label="Type d'annonces">
+  <a href="{% url 'annonces:liste' %}">À vendre</a>
+  <a class="actif" href="{% url 'demandes:liste' %}" aria-current="page">Je cherche</a>
+</nav>
+
+<div class="titre-ligne">
+  <h1>Ce que les étudiants cherchent</h1>
+  <a class="btn btn-accent" href="{% url 'demandes:creer' %}">{% icone "plus" %} Publier une recherche</a>
+</div>
+<p class="intro">Vous avez l'objet ? Proposez-le en deux clics : la personne reçoit votre annonce dans sa messagerie.</p>
+
+<form class="filtres filtres-simples" method="get" role="search">
+  <div class="groupe"><label for="d-q">Mot-clé</label><input id="d-q" class="champ" type="search" name="q" value="{{ request.GET.q }}" maxlength="80" placeholder="Ex. blouse, Netter, ordinateur"></div>
+  <div class="groupe"><label for="d-cat">Catégorie</label>
+    <select id="d-cat" name="categorie" class="champ"><option value="">Toutes</option>
+      {% for c in categories %}<option value="{{ c.slug }}" {% if request.GET.categorie == c.slug %}selected{% endif %}>{{ c.nom }}</option>{% endfor %}
+    </select></div>
+  <button class="btn" type="submit">Filtrer</button>
+  {% if filtres_actifs %}<a class="btn btn-secondaire" href="{% url 'demandes:liste' %}">Réinitialiser</a>{% endif %}
+</form>
+
+<p class="discret">{{ total }} recherche{{ total|pluralize }} en cours</p>
+
+{% if page.object_list %}
+  <div class="grille-demandes">{% for demande in page.object_list %}{% include "demandes/_carte.html" %}{% endfor %}</div>
+  {% if page.has_other_pages %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if page.has_previous %}<a class="btn btn-secondaire" rel="prev" href="{% page_url request page.previous_page_number %}">{% icone "chevron-left" %} Précédent</a>{% endif %}
+    <span>Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-secondaire" rel="next" href="{% page_url request page.next_page_number %}">Suivant {% icone "chevron-right" %}</a>{% endif %}
+  </nav>
+  {% endif %}
+{% else %}
+  <div class="vide">
+    <h3>Aucune recherche pour l'instant</h3>
+    <p>Vous cherchez quelque chose ? Dites-le : les vendeurs viendront à vous.</p>
+    <p><a class="btn btn-accent" href="{% url 'demandes:creer' %}">{% icone "plus" %} Publier une recherche</a></p>
+  </div>
+{% endif %}
+{% endblock %}

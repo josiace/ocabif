@@ -1,0 +1,407 @@
+import re
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
+from django.core.mail import send_mail
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from urllib.parse import quote
+from django.views.decorators.http import require_POST
+
+from annonces.models import Annonce
+from avis.models import Avis, Vente
+from avis.services import avis_publics, stats_utilisateur, ventes_a_noter
+from demandes.models import Demande
+
+from . import moderation
+from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm
+from .models import CanalVerification, CodeVerification, DemandeVerification, Profil, Signalement
+
+User = get_user_model()
+staff_requis = staff_member_required(login_url=reverse_lazy("comptes:connexion"))
+
+
+class Connexion(LoginView):
+    authentication_form = ConnexionForm
+    template_name = "comptes/connexion.html"
+    redirect_authenticated_user = True
+
+
+def inscription(request):
+    if request.user.is_authenticated:
+        return redirect("comptes:mon_compte")
+    form = InscriptionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        utilisateur = form.save()
+        # Le code est créé dès l’inscription : l’équipe le retrouve immédiatement dans sa gestion WhatsApp.
+        CodeVerification.emettre(utilisateur)
+        login(request, utilisateur, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, "Bienvenue sur Ocabif ! L’équipe va vous transmettre votre code de vérification sur WhatsApp.")
+        return redirect("comptes:verification")
+    return render(request, "comptes/inscription.html", {"form": form, "meta_title": "Créer un compte étudiant"})
+
+
+@login_required
+def verification(request):
+    """Vérification en deux étapes : téléphone par code WhatsApp, puis carte étudiante."""
+    profil = request.user.profil
+    code_form, carte_form = CodeForm(), CarteForm()
+
+    if request.method == "POST":
+        etape = request.POST.get("etape")
+        if etape == "envoyer_code" and not profil.telephone_verifie:
+            code = CodeVerification.emettre(request.user)
+            if code is None:
+                messages.warning(request, "Un code a déjà été demandé récemment ou la limite horaire est atteinte. Patientez avant de recommencer.")
+            else:
+                messages.success(request, "Votre demande est enregistrée. L’équipe va vous transmettre votre code sur WhatsApp.")
+            return redirect("comptes:verification")
+
+        if etape == "demander_message" and not profil.telephone_verifie:
+            if DemandeVerification.emettre(request.user) is None:
+                messages.warning(request, "Trop de demandes aujourd'hui. Réessayez demain ou contactez-nous.")
+            return redirect("comptes:verification")
+
+        if etape == "verifier_code" and not profil.telephone_verifie:
+            code_form = CodeForm(request.POST)
+            if code_form.is_valid():
+                if CodeVerification.verifier(request.user, code_form.cleaned_data["code"]):
+                    profil.telephone_verifie = True
+                    profil.save(update_fields=["telephone_verifie"])
+                    messages.success(request, "Téléphone vérifié ✔")
+                    return redirect("comptes:verification")
+                messages.error(request, "Code incorrect ou expiré. Demandez un nouveau code.")
+
+        if etape == "carte" and profil.statut_verification != Profil.VERIFIE:
+            carte_form = CarteForm(request.POST, request.FILES)
+            if carte_form.is_valid():
+                profil.supprimer_carte()
+                profil.carte.save("carte.jpg", carte_form.cleaned_data["carte"], save=False)
+                profil.statut_verification = Profil.EN_ATTENTE
+                profil.motif_refus = ""
+                profil.date_soumission = timezone.now()
+                profil.save()
+                messages.success(request, "Carte envoyée. Validation sous 24 h en général.")
+                return redirect("comptes:verification")
+
+    code_en_cours = None if profil.telephone_verifie else CodeVerification.objects.filter(
+        utilisateur=request.user, utilise=False, expire_le__gt=timezone.now()
+    ).order_by("-cree_le").first()
+    # Anciennes demandes conservées pour ne pas casser les comptes déjà engagés dans l’ancien parcours.
+    demande_verif = None if profil.telephone_verifie else DemandeVerification.en_cours(request.user)
+    canaux = []
+    if demande_verif:
+        canaux = [
+            {"libelle": c.libelle, "numero": c.numero_affiche, "type": c.type, "lien": c.lien(demande_verif.message)}
+            for c in CanalVerification.objects.filter(actif=True)
+        ]
+    derniere_refusee = (not demande_verif) and DemandeVerification.objects.filter(
+        utilisateur=request.user, statut=DemandeVerification.REFUSEE,
+        cree_le__gt=timezone.now() - timedelta(days=1)).exists()
+    return render(request, "comptes/verification.html", {
+        "profil": profil, "code_form": code_form, "carte_form": carte_form,
+        "code_en_cours": code_en_cours, "demande_verif": demande_verif,
+        "canaux": canaux, "message_disponible": CanalVerification.objects.filter(actif=True).exists(),
+        "derniere_refusee": derniere_refusee,
+        "meta_title": "Vérifier mon compte",
+    })
+
+
+@login_required
+def mon_compte(request):
+    utilisateur = request.user
+    moyenne, nb_avis = stats_utilisateur(utilisateur)
+    return render(request, "comptes/mon_compte.html", {
+        "profil": utilisateur.profil,
+        "moyenne": moyenne, "nb_avis": nb_avis,
+        "a_noter": ventes_a_noter(utilisateur),
+        "nb_annonces": utilisateur.annonces.count(),
+        "avis_recus": avis_publics().filter(cible=utilisateur).select_related("auteur__profil", "vente__annonce")[:10],
+        "meta_title": "Mon compte",
+    })
+
+
+def profil_public(request, pk):
+    membre = get_object_or_404(User.objects.select_related("profil"), pk=pk, is_active=True)
+    moyenne, nb_avis = stats_utilisateur(membre)
+    return render(request, "comptes/profil_public.html", {
+        "membre": membre, "profil": membre.profil,
+        "moyenne": moyenne, "nb_avis": nb_avis,
+        "nb_ventes": Vente.objects.filter(vendeur=membre, annulee=False).count(),
+        "annonces": Annonce.objects.publiees().filter(vendeur=membre).complet()[:12],
+        "avis": avis_publics().filter(cible=membre).select_related("auteur__profil", "vente__annonce")[:20],
+        "meta_title": f"Profil de {membre.profil.nom_public}",
+    })
+
+
+# ---------- signalements ----------
+
+@login_required
+def signaler(request, type_cible, pk):
+    if type_cible == "annonce":
+        cible = get_object_or_404(Annonce.objects.publiques(), pk=pk)
+        proprietaire = cible.vendeur
+        filtre = {"annonce": cible}
+    elif type_cible == "membre":
+        cible = get_object_or_404(User, pk=pk)
+        proprietaire = cible
+        filtre = {"utilisateur": cible}
+    elif type_cible == "recherche":
+        cible = get_object_or_404(Demande.objects.exclude(statut=Demande.SUSPENDUE), pk=pk)
+        proprietaire = cible.auteur
+        filtre = {"demande": cible}
+    elif type_cible == "avis":
+        cible = get_object_or_404(avis_publics(), pk=pk)
+        proprietaire = cible.auteur
+        filtre = {"avis": cible}
+    else:
+        raise Http404
+    if proprietaire.pk == request.user.pk:
+        messages.info(request, "Vous ne pouvez pas signaler votre propre contenu.")
+        return redirect("annonces:accueil")
+    if Signalement.objects.filter(auteur=request.user, **filtre).exists():
+        messages.info(request, "Vous avez déjà signalé ce contenu. Merci, nous l'examinons.")
+        return redirect("annonces:accueil")
+
+    form = SignalementForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        signalement = form.save(commit=False)
+        signalement.auteur = request.user
+        for champ, valeur in filtre.items():
+            setattr(signalement, champ, valeur)
+        signalement.save()
+        messages.success(request, "Merci, votre signalement a été transmis à l'équipe.")
+        return redirect("annonces:accueil")
+    return render(request, "comptes/signaler.html", {
+        "form": form, "cible": cible, "type_cible": type_cible, "meta_title": "Signaler",
+    })
+
+
+# ---------- gestion (équipe) ----------
+
+@staff_requis
+def gestion(request):
+    return render(request, "comptes/gestion/accueil.html", {
+        "nb_validations": Profil.objects.filter(statut_verification=Profil.EN_ATTENTE).count(),
+        "nb_telephones": (
+            CodeVerification.objects.filter(utilise=False, expire_le__gt=timezone.now(), utilisateur__profil__telephone_verifie=False).count()
+            + DemandeVerification.objects.filter(statut=DemandeVerification.EN_ATTENTE, expire_le__gt=timezone.now()).count()
+        ),
+        "nb_signalements": Signalement.objects.filter(statut=Signalement.NOUVEAU).count(),
+        "nb_alertes": len(moderation.utilisateurs_a_surveiller()),
+        "nb_membres": User.objects.count(),
+        "nb_annonces": Annonce.objects.publiees().count(),
+        "nb_ventes": Vente.objects.filter(annulee=False).count(),
+        "meta_title": "Gestion",
+    })
+
+
+@staff_requis
+def gestion_validations(request):
+    profils = Profil.objects.filter(statut_verification=Profil.EN_ATTENTE).select_related("utilisateur").order_by("date_soumission")
+    return render(request, "comptes/gestion/validations.html", {"profils": profils, "form": RefusForm(), "meta_title": "Validations"})
+
+
+@staff_requis
+def carte_image(request, pk):
+    profil = get_object_or_404(Profil, pk=pk)
+    if not profil.carte:
+        raise Http404
+    reponse = FileResponse(profil.carte.open("rb"), content_type="image/jpeg")
+    reponse["Cache-Control"] = "private, no-store"
+    return reponse
+
+
+@staff_requis
+@require_POST
+def valider(request, pk):
+    profil = get_object_or_404(Profil.objects.select_related("utilisateur"), pk=pk)
+    profil.statut_verification = Profil.VERIFIE
+    profil.type_verification = "etudiant"
+    profil.date_validation = timezone.now()
+    profil.motif_refus = ""
+    profil.supprimer_carte()  # la photo est supprimée dès la validation
+    profil.save()
+    send_mail(
+        "Votre compte Ocabif est vérifié ✔",
+        f"Bonjour {profil.utilisateur.first_name},\n\nVotre compte est validé : vous pouvez publier et contacter les vendeurs.\n{settings.SITE_URL}\n\n— L'équipe Ocabif",
+        None, [profil.utilisateur.email], fail_silently=True,
+    )
+    messages.success(request, f"{profil.utilisateur.get_full_name() or profil.utilisateur.username} validé(e).")
+    return redirect("comptes:gestion_validations")
+
+
+@staff_requis
+@require_POST
+def refuser(request, pk):
+    profil = get_object_or_404(Profil.objects.select_related("utilisateur"), pk=pk)
+    form = RefusForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Indiquez un motif de refus.")
+        return redirect("comptes:gestion_validations")
+    profil.statut_verification = Profil.REFUSE
+    profil.motif_refus = form.cleaned_data["motif"]
+    profil.supprimer_carte()
+    profil.save()
+    send_mail(
+        "Votre vérification Ocabif n'a pas pu aboutir",
+        f"Bonjour {profil.utilisateur.first_name},\n\nMotif : {profil.motif_refus}\n"
+        f"Vous pouvez renvoyer un dossier corrigé ici : {settings.SITE_URL}{reverse('comptes:verification')}\n\n— L'équipe Ocabif",
+        None, [profil.utilisateur.email], fail_silently=True,
+    )
+    messages.info(request, "Dossier refusé ; le membre peut en renvoyer un.")
+    return redirect("comptes:gestion_validations")
+
+
+@staff_requis
+def gestion_telephones(request):
+    """Demandes de codes automatiques à transmettre manuellement sur WhatsApp."""
+    q = request.GET.get("q", "").strip()
+    maintenant = timezone.now()
+    codes_qs = CodeVerification.objects.filter(
+        utilise=False, expire_le__gt=maintenant, utilisateur__profil__telephone_verifie=False
+    ).select_related("utilisateur", "utilisateur__profil").order_by("cree_le")
+    demandes = DemandeVerification.objects.filter(
+        statut=DemandeVerification.EN_ATTENTE, expire_le__gt=maintenant
+    ).select_related("utilisateur__profil").order_by("cree_le")
+    if q:
+        chiffres = re.sub(r"\D", "", q)
+        code_filtre = Q(utilisateur__last_name__icontains=q) | Q(utilisateur__first_name__icontains=q) | Q(utilisateur__email__icontains=q)
+        demande_filtre = Q(code__icontains=q) | Q(utilisateur__last_name__icontains=q) | Q(utilisateur__first_name__icontains=q)
+        if len(chiffres) >= 4:
+            code_filtre |= Q(utilisateur__profil__telephone__icontains=chiffres)
+            demande_filtre |= Q(telephone__icontains=chiffres)
+        codes_qs = codes_qs.filter(code_filtre)
+        demandes = demandes.filter(demande_filtre)
+
+    codes = []
+    for entree in codes_qs:
+        code = entree.lire_code_pour_equipe()
+        if not code:
+            continue
+        telephone = entree.utilisateur.profil.telephone
+        numero_whatsapp = re.sub(r"\D", "", telephone)
+        message = (f"Bonjour {entree.utilisateur.first_name}, voici votre code de vérification OCABIF : {code}. "
+                   f"Il est valable {settings.CODE_TEL_VALIDITE_MIN} minutes. Saisissez-le sur le site OCABIF.")
+        codes.append({
+            "objet": entree, "code": code, "telephone": telephone,
+            "lien_whatsapp": f"https://wa.me/{numero_whatsapp}?text={quote(message)}" if numero_whatsapp else "",
+        })
+    return render(request, "comptes/gestion/telephones.html", {
+        "codes": codes, "demandes": demandes, "q": q,
+        "meta_title": "Vérifications WhatsApp",
+    })
+
+
+@staff_requis
+@require_POST
+def confirmer_telephone(request, pk):
+    demande = get_object_or_404(DemandeVerification.objects.select_related("utilisateur__profil"), pk=pk, statut=DemandeVerification.EN_ATTENTE)
+    if not demande.est_valide:
+        messages.error(request, "Cette demande a expiré : le membre doit en refaire une.")
+    elif not demande.confirmer(request.user):
+        demande.refuser(request.user)
+        messages.error(request, "Le numéro du profil a changé depuis la demande : demande refusée.")
+    else:
+        send_mail(
+            "Votre téléphone est confirmé ✔",
+            f"Bonjour {demande.utilisateur.first_name},\n\nVotre numéro {demande.telephone} est confirmé. Prochaine étape : envoyer votre carte d'étudiant.\n{settings.SITE_URL}{reverse('comptes:verification')}\n\n— L'équipe Ocabif",
+            None, [demande.utilisateur.email], fail_silently=True,
+        )
+        messages.success(request, f"{demande.telephone} confirmé pour {demande.utilisateur.get_full_name()}.")
+    return redirect("comptes:gestion_telephones")
+
+
+@staff_requis
+@require_POST
+def refuser_telephone(request, pk):
+    demande = get_object_or_404(DemandeVerification, pk=pk, statut=DemandeVerification.EN_ATTENTE)
+    demande.refuser(request.user)
+    messages.success(request, "Demande refusée : le membre pourra en refaire une.")
+    return redirect("comptes:gestion_telephones")
+
+
+@staff_requis
+def gestion_signalements(request):
+    signalements = Signalement.objects.filter(statut=Signalement.NOUVEAU).select_related(
+        "auteur", "annonce__vendeur", "utilisateur", "avis__auteur", "avis__cible", "demande__auteur"
+    )
+    return render(request, "comptes/gestion/signalements.html", {"signalements": signalements, "meta_title": "Signalements"})
+
+
+@staff_requis
+@require_POST
+def traiter_signalement(request, pk):
+    signalement = get_object_or_404(Signalement, pk=pk)
+    decision = request.POST.get("decision")
+    if decision == "masquer":
+        if signalement.annonce_id:
+            Annonce.objects.filter(pk=signalement.annonce_id).update(statut=Annonce.SUSPENDUE, motif_suspension="signalement")
+        elif signalement.demande_id:
+            Demande.objects.filter(pk=signalement.demande_id).update(statut=Demande.SUSPENDUE, motif_suspension="signalement")
+        elif signalement.avis_id:
+            Avis.objects.filter(pk=signalement.avis_id).update(masque=True)
+        signalement.statut = Signalement.TRAITE
+    elif decision == "rejeter":
+        signalement.statut = Signalement.REJETE
+    else:
+        signalement.statut = Signalement.TRAITE
+    signalement.save(update_fields=["statut"])
+    messages.success(request, "Signalement traité.")
+    return redirect("comptes:gestion_signalements")
+
+
+@staff_requis
+def gestion_alertes(request):
+    return render(request, "comptes/gestion/alertes.html", {
+        "alertes": moderation.utilisateurs_a_surveiller(),
+        "suspendus": Profil.objects.filter(suspendu=True).select_related("utilisateur"),
+        "form": SuspensionForm(),
+        "meta_title": "Alertes",
+    })
+
+
+@staff_requis
+@require_POST
+def avertir(request, pk):
+    membre = get_object_or_404(User.objects.select_related("profil"), pk=pk)
+    membre.profil.avertissements += 1
+    membre.profil.save(update_fields=["avertissements"])
+    send_mail(
+        "Avertissement — Ocabif",
+        f"Bonjour {membre.first_name},\n\nDes signalements ou des notes très basses nous incitent à vous demander de "
+        f"respecter les règles de la communauté. Un nouveau problème pourrait entraîner la suspension de votre compte.\n\n— L'équipe Ocabif",
+        None, [membre.email], fail_silently=True,
+    )
+    messages.success(request, "Avertissement envoyé.")
+    return redirect("comptes:gestion_alertes")
+
+
+@staff_requis
+@require_POST
+def suspendre(request, pk):
+    membre = get_object_or_404(User.objects.select_related("profil"), pk=pk, is_staff=False)
+    form = SuspensionForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Indiquez un motif.")
+    else:
+        moderation.suspendre_compte(membre, form.cleaned_data["motif"])
+        messages.success(request, "Compte suspendu (réversible). Ses annonces sont mises en pause.")
+    return redirect("comptes:gestion_alertes")
+
+
+@staff_requis
+@require_POST
+def lever_suspension(request, pk):
+    membre = get_object_or_404(User.objects.select_related("profil"), pk=pk)
+    moderation.lever_suspension(membre)
+    messages.success(request, "Suspension levée.")
+    return redirect("comptes:gestion_alertes")

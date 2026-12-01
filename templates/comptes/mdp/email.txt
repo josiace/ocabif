@@ -1,0 +1,8 @@
+{% autoescape off %}Bonjour,
+
+Vous avez demandé à réinitialiser votre mot de passe Ocabif. Cliquez sur ce lien :
+{{ protocol }}://{{ domain }}{% url 'comptes:mdp_confirmer' uidb64=uid token=token %}
+
+Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
+
+— L'équipe Ocabif{% endautoescape %}

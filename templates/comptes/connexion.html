@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="carte-formulaire">
+  <h1>Connexion</h1>
+  <form class="formulaire" method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% include "partials/champ.html" with champ=form.username %}
+    {% include "partials/champ.html" with champ=form.password %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn btn-accent btn-plein" type="submit">Se connecter</button>
+  </form>
+  <p><a href="{% url 'comptes:mdp_oublie' %}">Mot de passe oublié ?</a></p>
+  <p>Pas encore de compte ? <a href="{% url 'comptes:inscription' %}">Créer un compte étudiant</a></p>
+</section>
+{% endblock %}

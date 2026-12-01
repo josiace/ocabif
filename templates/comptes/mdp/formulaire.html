@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="carte-formulaire"><h1>Mot de passe oublié</h1>
+<p>Entrez l'e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
+<form class="formulaire" method="post">{% csrf_token %}{% include "partials/champ.html" with champ=form.email %}<button class="btn btn-accent btn-plein" type="submit">Envoyer le lien</button></form></section>
+{% endblock %}
