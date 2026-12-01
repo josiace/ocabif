@@ -14,6 +14,8 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.deconstruct import deconstructible
 from django.utils.crypto import constant_time_compare, salted_hmac
+
+from config.storage_backends import SupabaseStorage
 from urllib.parse import quote
 
 User = get_user_model()
@@ -70,7 +72,12 @@ class Profil(models.Model):
     faculte = models.CharField("faculté / établissement", max_length=20, choices=FACULTES, blank=True)
     statut_verification = models.CharField(max_length=12, choices=STATUTS, default=INCOMPLET, db_index=True)
     type_verification = models.CharField(max_length=20, default="etudiant")
-    carte = models.FileField(upload_to=chemin_carte, storage=StockagePrive(), null=True, blank=True)
+    carte = models.FileField(
+        upload_to=chemin_carte,
+        storage=SupabaseStorage(bucket_name="cartes-etudiants", public=False),
+        null=True,
+        blank=True,
+    )
     motif_refus = models.CharField(max_length=200, blank=True)
     date_soumission = models.DateTimeField(null=True, blank=True)
     date_validation = models.DateTimeField(null=True, blank=True)
