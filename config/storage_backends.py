@@ -6,7 +6,6 @@ En production, les deux buckets Supabase sont utilisés séparément.
 import mimetypes
 import os
 import posixpath
-from io import BytesIO
 from urllib.parse import quote, urlsplit
 
 import boto3
@@ -99,6 +98,8 @@ class SupabaseStorage(Storage):
         if self._local is not None:
             return self._local._save(name, content)
 
+        if hasattr(content, "seek"):
+            content.seek(0)
         body = content.read()
         content_type = (
             getattr(content, "content_type", None)
@@ -165,7 +166,8 @@ class SupabaseStorage(Storage):
 
     def url(self, name):
         if not self.public:
-            raise ValueError("Les fichiers du bucket privé ne possèdent pas d'URL publique.")
+            # URL volontairement non servie : l'accès réel passe par la vue Django réservée au staff.
+            return f"/interdit/{quote(name, safe='/')}"
         if self._local is not None:
             return self._local.url(name)
         return f"{self._public_base_url}/{quote(name, safe='/')}"
