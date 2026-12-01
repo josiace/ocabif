@@ -6,6 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
+from config.storage_backends import SupabaseStorage
+
 
 class Categorie(models.Model):
     nom = models.CharField(max_length=80)
@@ -136,7 +138,10 @@ class Annonce(models.Model):
 
 class PhotoAnnonce(models.Model):
     annonce = models.ForeignKey(Annonce, on_delete=models.CASCADE, related_name="photos")
-    image = models.ImageField(upload_to="annonces/%Y/%m/")
+    image = models.ImageField(
+        upload_to="annonces/%Y/%m/",
+        storage=SupabaseStorage(bucket_name="annonces", public=True),
+    )
     ordre = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
