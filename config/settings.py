@@ -21,8 +21,15 @@ if not DEBUG and SECRET_KEY == "dev-seulement-changez-moi":
 ALLOWED_HOSTS = [h for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
+RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+
 SITE_NAME = "Ocabif"
-SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
+SITE_URL = os.environ.get(
+    "SITE_URL", f"https://{RENDER_HOST}" if RENDER_HOST else "http://localhost:8000"
+).rstrip("/")
 SITE_TAGLINE = "Achetez et vendez entre étudiants vérifiés au Mali"
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@ocabif.example")
 
