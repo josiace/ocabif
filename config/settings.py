@@ -80,7 +80,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {
     "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600, conn_health_checks=True
     )
 }
 
@@ -109,6 +109,38 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
+
+S3_ENDPOINT = os.environ.get("AWS_ENDPOINT_URL_S3", "")
+if S3_ENDPOINT and not TESTING:
+    from botocore.config import Config
+
+    _s3 = {
+        "endpoint_url": S3_ENDPOINT,
+        "region_name": os.environ.get("AWS_REGION", "eu-central-1"),
+        "access_key": os.environ["AWS_ACCESS_KEY_ID"],
+        "secret_key": os.environ["AWS_SECRET_ACCESS_KEY"],
+        "file_overwrite": False,
+        "default_acl": None,
+        "client_config": Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
+    }
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            **_s3,
+            "bucket_name": os.environ.get("S3_BUCKET_ANNONCES", "annonces"),
+            "querystring_auth": False,
+            "object_parameters": {"CacheControl": "public, max-age=604800"},
+        },
+    }
+    STORAGES["prive"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {**_s3, "bucket_name": os.environ.get("S3_BUCKET_CARTES", "cartes-etudiants")},
+    }
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
