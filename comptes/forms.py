@@ -7,6 +7,7 @@ from django.db import transaction
 
 from annonces.images import preparer_image
 
+from .backends import est_bloque
 from .models import FACULTES, Profil, Signalement
 from .phone import normaliser_telephone
 
@@ -70,13 +71,16 @@ class ConnexionForm(AuthenticationForm):
     password = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "current-password"}))
 
     def clean_username(self):
-        return self.cleaned_data["username"].strip().lower()
+        identifiant = self.cleaned_data["username"].strip().lower()
+        if est_bloque(identifiant):
+            raise ValidationError("Trop de tentatives. Réessayez dans 15 minutes.")
+        return identifiant
 
 
 class CodeForm(forms.Form):
     code = forms.CharField(
         label="Code reçu sur WhatsApp", min_length=6, max_length=6,
-        widget=forms.TextInput(attrs={**CLASSE, "inputmode": "numeric", "autocomplete": "one-time-code", "placeholder": "123456"}),
+        widget=forms.TextInput(attrs={**CLASSE, "inputmode": "numeric", "autocomplete": "one-time-code", "placeholder": "000000"}),
     )
 
 

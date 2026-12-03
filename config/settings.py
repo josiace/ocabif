@@ -12,7 +12,8 @@ def env_bool(name, default=False):
     return os.environ.get(name, str(default)).lower() in ("1", "true", "yes", "on")
 
 
-DEBUG = env_bool("DEBUG", True)
+TESTING = "test" in sys.argv[1:2]
+DEBUG = env_bool("DEBUG", TESTING)
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-seulement-changez-moi")
 if not DEBUG and SECRET_KEY == "dev-seulement-changez-moi":
     raise RuntimeError("Définissez SECRET_KEY en production.")
@@ -82,6 +83,12 @@ DATABASES = {
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600
     )
 }
+
+AUTHENTICATION_BACKENDS = ["comptes.backends.ConnexionLimitee"]
+CONNEXION_MAX_ECHECS = 10
+CONNEXION_BLOCAGE_S = 15 * 60
+if os.environ.get("DATABASE_URL"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "cache_ocabif"}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -172,5 +179,5 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Tests : hachage rapide (jamais utilisé en production).
-if "test" in sys.argv[1:2]:
+if TESTING:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

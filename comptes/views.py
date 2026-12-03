@@ -43,7 +43,7 @@ def inscription(request):
         utilisateur = form.save()
         # Le code est créé dès l’inscription : l’équipe le retrouve immédiatement dans sa gestion WhatsApp.
         CodeVerification.emettre(utilisateur)
-        login(request, utilisateur, backend="django.contrib.auth.backends.ModelBackend")
+        login(request, utilisateur, backend="comptes.backends.ConnexionLimitee")
         messages.success(request, "Bienvenue sur Ocabif ! L’équipe va vous transmettre votre code de vérification sur WhatsApp.")
         return redirect("comptes:verification")
     return render(request, "comptes/inscription.html", {"form": form, "meta_title": "Créer un compte étudiant"})
