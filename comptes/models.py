@@ -1,4 +1,3 @@
-import os
 import secrets
 import base64
 import hashlib
@@ -6,7 +5,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.files.storage import FileSystemStorage
+from django.core.files.storage import FileSystemStorage, Storage, storages
 from django.db import models
 from django.db.models import Q
 from django.db.models.signals import post_save
@@ -32,23 +31,35 @@ FACULTES = [
 
 
 @deconstructible
-class StockagePrive(FileSystemStorage):
-    """Stockage HORS du dossier media : jamais accessible par une URL publique.
-
-    Le dossier est lu dans les réglages à chaque utilisation (et non à l'import),
-    ce qui le rend configurable par environnement et testable.
-    """
-
-    def __init__(self):
-        super().__init__(base_url="/interdit/")
+class StockagePrive(Storage):
+    """Cartes d'étudiant : jamais accessibles par une URL publique."""
 
     @property
-    def base_location(self):
-        return str(settings.PRIVATE_ROOT)
+    def _cible(self):
+        if "prive" in settings.STORAGES:
+            return storages["prive"]
+        return FileSystemStorage(location=settings.PRIVATE_ROOT, base_url="/interdit/")
 
-    @property
-    def location(self):
-        return os.path.abspath(self.base_location)
+    def _open(self, name, mode="rb"):
+        return self._cible.open(name, mode)
+
+    def _save(self, name, content):
+        return self._cible.save(name, content)
+
+    def delete(self, name):
+        self._cible.delete(name)
+
+    def exists(self, name):
+        return self._cible.exists(name)
+
+    def size(self, name):
+        return self._cible.size(name)
+
+    def path(self, name):
+        return self._cible.path(name)
+
+    def url(self, name):
+        return f"/interdit/{name}"
 
 
 def chemin_carte(instance, nom_fichier):

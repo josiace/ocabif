@@ -4,6 +4,8 @@ Petites annonces d'occasion entre **étudiants vérifiés** au Mali. Django 6, S
 
 ## Démarrer
 
+> En local, définir d'abord DEBUG=1. Mise en ligne : voir DEPLOIEMENT.md.
+
 ```bash
 pip install -r requirements.txt
 python manage.py migrate

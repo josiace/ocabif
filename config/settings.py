@@ -12,7 +12,8 @@ def env_bool(name, default=False):
     return os.environ.get(name, str(default)).lower() in ("1", "true", "yes", "on")
 
 
-DEBUG = env_bool("DEBUG", True)
+TESTING = "test" in sys.argv[1:2]
+DEBUG = env_bool("DEBUG", TESTING)
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-seulement-changez-moi")
 if not DEBUG and SECRET_KEY == "dev-seulement-changez-moi":
     raise RuntimeError("Définissez SECRET_KEY en production.")
@@ -20,8 +21,15 @@ if not DEBUG and SECRET_KEY == "dev-seulement-changez-moi":
 ALLOWED_HOSTS = [h for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
+RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+
 SITE_NAME = "Ocabif"
-SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
+SITE_URL = os.environ.get(
+    "SITE_URL", f"https://{RENDER_HOST}" if RENDER_HOST else "http://localhost:8000"
+).rstrip("/")
 SITE_TAGLINE = "Achetez et vendez entre étudiants vérifiés au Mali"
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@ocabif.example")
 
@@ -79,9 +87,15 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {
     "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600, conn_health_checks=True
     )
 }
+
+AUTHENTICATION_BACKENDS = ["comptes.backends.ConnexionLimitee"]
+CONNEXION_MAX_ECHECS = 10
+CONNEXION_BLOCAGE_S = 15 * 60
+if os.environ.get("DATABASE_URL"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "cache_ocabif"}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -102,6 +116,38 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
+
+S3_ENDPOINT = os.environ.get("AWS_ENDPOINT_URL_S3", "")
+if S3_ENDPOINT and not TESTING:
+    from botocore.config import Config
+
+    _s3 = {
+        "endpoint_url": S3_ENDPOINT,
+        "region_name": os.environ.get("AWS_REGION", "eu-central-1"),
+        "access_key": os.environ["AWS_ACCESS_KEY_ID"],
+        "secret_key": os.environ["AWS_SECRET_ACCESS_KEY"],
+        "file_overwrite": False,
+        "default_acl": None,
+        "client_config": Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
+    }
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            **_s3,
+            "bucket_name": os.environ.get("S3_BUCKET_ANNONCES", "annonces"),
+            "querystring_auth": False,
+            "object_parameters": {"CacheControl": "public, max-age=604800"},
+        },
+    }
+    STORAGES["prive"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {**_s3, "bucket_name": os.environ.get("S3_BUCKET_CARTES", "cartes-etudiants")},
+    }
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
@@ -172,5 +218,5 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Tests : hachage rapide (jamais utilisé en production).
-if "test" in sys.argv[1:2]:
+if TESTING:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
