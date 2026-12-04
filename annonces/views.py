@@ -175,13 +175,14 @@ def detail(request, slug, pk):
     )
     prix_txt = "gratuit" if annonce.prix == 0 else f"{annonce.prix:,}".replace(",", " ") + " FCFA"
     statut_txt = "VENDU — " if annonce.est_vendue else ""
+    etat_txt = "Neuf" if annonce.etat == "neuf" else "Occasion"
 
     moyenne, nb_avis = stats_utilisateur(annonce.vendeur)
     return render(request, "annonces/detail.html", {
         "annonce": annonce, "photos": photos, "proprietaire": proprietaire, "conversation": conversation,
         "moyenne": moyenne, "nb_avis": nb_avis,
         "similaires": Annonce.objects.publiees().complet().filter(categorie=annonce.categorie).exclude(pk=pk)[:4],
-        "meta_title": f"{statut_txt}{annonce.titre} — {prix_txt} | Occasion à {annonce.ville} | Ocabif",
+        "meta_title": f"{statut_txt}{annonce.titre} — {prix_txt} | {etat_txt} à {annonce.ville} | Ocabif",
         "meta_description": annonce.description_courte, "canonical": canonical,
         "og_image": _url_absolue(reverse("annonces:apercu", args=[annonce.pk])), "og_type": "product",
         "demandes_liees": demandes_pour_annonce(annonce) if proprietaire and annonce.est_publiee else [],
