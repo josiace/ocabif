@@ -17,7 +17,8 @@ from django.views.decorators.http import require_POST
 
 from avis import services as ventes
 from avis.services import stats_utilisateur
-from comptes.decorators import verifie_requis
+from comptes.decorators import membre_actif_requis
+from comptes.models import Profil
 from demandes.models import Demande, demandes_pour_annonce
 from messagerie.models import Conversation
 
@@ -141,6 +142,8 @@ def detail(request, slug, pk):
     proprietaire = request.user.is_authenticated and request.user.pk == annonce.vendeur_id
     if annonce.statut not in (Annonce.PUBLIEE, Annonce.VENDUE) and not (proprietaire or request.user.is_staff):
         raise Http404
+    if annonce.est_publiee and not (proprietaire or request.user.is_staff) and annonce.vendeur.profil.annonces_masquees:
+        raise Http404  # téléphone non confirmé au-delà du délai, code refusé, carte refusée ou compte suspendu
     if slug != annonce.slug:
         return redirect(annonce.get_absolute_url(), permanent=True)  # URL canonique
 
@@ -182,7 +185,11 @@ def detail(request, slug, pk):
         "meta_description": annonce.description_courte, "canonical": canonical,
         "og_image": _url_absolue(reverse("annonces:apercu", args=[annonce.pk])), "og_type": "product",
         "demandes_liees": demandes_pour_annonce(annonce) if proprietaire and annonce.est_publiee else [],
-        "robots": "index,follow" if annonce.statut in (Annonce.PUBLIEE, Annonce.VENDUE) else "noindex,nofollow",
+        "robots": (
+            "index,follow"
+            if annonce.statut in (Annonce.PUBLIEE, Annonce.VENDUE) and not annonce.vendeur_en_verification
+            else "noindex,nofollow"
+        ),
         "jsonld": _jsonld(produit, ariane),
     })
 
@@ -224,18 +231,40 @@ def _traiter_formulaire(request, form, annonce=None):
         _enregistrer_photos(objet, nouvelles)
 
     if publier:
-        if not request.user.profil.peut_agir:
-            messages.warning(
-                request,
-                "Annonce enregistrée en brouillon : elle sera publiable dès que votre compte sera vérifié.",
-            )
+        profil = request.user.profil
+        if not profil.peut_publier:
+            if profil.suspendu:
+                messages.error(request, "Votre compte est suspendu : vous ne pouvez pas publier pour le moment.")
+            elif profil.telephone_refuse:
+                messages.warning(
+                    request,
+                    "Votre code de vérification a été refusé : corrigez votre numéro puis redemandez un code pour publier.",
+                )
+            elif profil.verif_provisoire_expiree:
+                messages.warning(request, "Le délai de 24 h est écoulé : confirmez votre téléphone pour publier.")
+            elif profil.statut_verification == Profil.REFUSE:
+                messages.warning(request, "Votre carte d'étudiant a été refusée : envoyez une nouvelle photo pour publier de nouveau.")
+            else:
+                messages.warning(
+                    request,
+                    f"Vous avez déjà publié {settings.PUB_SANS_CARTE_MAX} annonces sans carte : envoyez votre carte d'étudiant "
+                    "(même en attente de validation) pour publier à nouveau. L'annonce reste en brouillon.",
+                )
         elif not objet.photos.exists():
             messages.warning(request, "Ajoutez au moins une photo pour publier. L'annonce reste en brouillon.")
         elif objet.statut == Annonce.SUSPENDUE:
             messages.error(request, "Cette annonce est suspendue par la modération.")
         else:
             objet.publier()
-            messages.success(request, "Votre annonce est en ligne !")
+            profil.noter_publication()
+            if profil.telephone_verifie:
+                messages.success(request, "Votre annonce est en ligne !")
+            else:
+                messages.success(
+                    request,
+                    "Votre annonce est en ligne, avec la mention « Vérification en cours ». "
+                    "Confirmez votre téléphone dans les 24 h pour qu'elle reste publiée.",
+                )
             return redirect("annonces:publiee", pk=objet.pk)
     else:
         messages.success(request, "Brouillon enregistré.")
@@ -291,17 +320,25 @@ def apercu(request, pk):
     return HttpResponse(apercu_annonce(annonce), content_type="image/jpeg")
 
 
-@verifie_requis
+@membre_actif_requis
 @require_POST
 def publier(request, pk):
     annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user)
     if annonce.statut != Annonce.BROUILLON:
         messages.info(request, "Cette annonce n'est pas un brouillon.")
+    elif not request.user.profil.peut_publier:
+        messages.warning(
+            request,
+            "Publication impossible : confirmez votre téléphone, ou envoyez votre carte d'étudiant "
+            "(2 publications sans carte maximum).",
+        )
+        return redirect("comptes:verification")
     elif not annonce.photos.exists():
         messages.warning(request, "Ajoutez au moins une photo avant de publier.")
         return redirect("annonces:modifier", pk=pk)
     else:
         annonce.publier()
+        request.user.profil.noter_publication()
         return redirect("annonces:publiee", pk=pk)
     return redirect("annonces:mes_annonces")
 
@@ -327,7 +364,7 @@ def supprimer(request, pk):
     return redirect("annonces:mes_annonces")
 
 
-@verifie_requis
+@membre_actif_requis
 def vendu(request, pk):
     """Le vendeur marque l'annonce vendue : choisit l'acheteur parmi ceux qui ont discuté, ou « ailleurs »."""
     annonce = get_object_or_404(Annonce, pk=pk, vendeur=request.user)
