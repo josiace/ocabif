@@ -36,6 +36,7 @@ urlpatterns = [
     path("gestion/validations/<int:pk>/refuser/", views.refuser, name="refuser"),
     path("gestion/telephones/", views.gestion_telephones, name="gestion_telephones"),
     path("gestion/telephones/<int:pk>/confirmer/", views.confirmer_telephone, name="confirmer_telephone"),
+    path("gestion/telephones/<int:pk>/refuser-code/", views.refuser_code, name="refuser_code"),
     path("gestion/telephones/<int:pk>/refuser/", views.refuser_telephone, name="refuser_telephone"),
     path("gestion/signalements/", views.gestion_signalements, name="gestion_signalements"),
     path("gestion/signalements/<int:pk>/traiter/", views.traiter_signalement, name="traiter_signalement"),

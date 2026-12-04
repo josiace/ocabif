@@ -22,7 +22,7 @@ from avis.services import avis_publics, stats_utilisateur, ventes_a_noter
 from demandes.models import Demande
 
 from . import moderation
-from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm
+from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
 from .models import CanalVerification, CodeVerification, DemandeVerification, Profil, Signalement
 
 User = get_user_model()
@@ -41,19 +41,20 @@ def inscription(request):
     form = InscriptionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         utilisateur = form.save()
-        # Le code est créé dès l’inscription : l’équipe le retrouve immédiatement dans sa gestion WhatsApp.
+        # Le code est créé dès l'inscription : l'équipe le retrouve immédiatement dans sa gestion WhatsApp.
         CodeVerification.emettre(utilisateur)
         login(request, utilisateur, backend="comptes.backends.ConnexionLimitee")
-        messages.success(request, "Bienvenue sur Ocabif ! L’équipe va vous transmettre votre code de vérification sur WhatsApp.")
+        messages.success(request, "Bienvenue sur Ocabif ! L'équipe va vous transmettre votre code de vérification sur WhatsApp.")
         return redirect("comptes:verification")
     return render(request, "comptes/inscription.html", {"form": form, "meta_title": "Créer un compte étudiant"})
 
 
 @login_required
 def verification(request):
-    """Vérification en deux étapes : téléphone par code WhatsApp, puis carte étudiante."""
+    """Vérification : téléphone par code WhatsApp d'abord ; la carte n'est exigée qu'au-delà de 2 publications sans carte."""
     profil = request.user.profil
     code_form, carte_form = CodeForm(), CarteForm()
+    telephone_form = TelephoneForm(initial={"telephone": profil.telephone} if profil.telephone else None)
 
     if request.method == "POST":
         etape = request.POST.get("etape")
@@ -62,7 +63,17 @@ def verification(request):
             if code is None:
                 messages.warning(request, "Un code a déjà été demandé récemment ou la limite horaire est atteinte. Patientez avant de recommencer.")
             else:
-                messages.success(request, "Votre demande est enregistrée. L’équipe va vous transmettre votre code sur WhatsApp.")
+                messages.success(request, "Votre demande est enregistrée. L'équipe va vous transmettre votre code sur WhatsApp.")
+            return redirect("comptes:verification")
+
+        if etape == "telephone" and not profil.telephone_verifie:
+            telephone_form = TelephoneForm(request.POST)
+            if telephone_form.is_valid():
+                profil.telephone = telephone_form.cleaned_data["telephone"]
+                profil.telephone_refuse = False
+                profil.motif_refus_telephone = ""
+                profil.save(update_fields=["telephone", "telephone_refuse", "motif_refus_telephone"])
+                messages.success(request, "Numéro corrigé. Vous pouvez demander un nouveau code : aucun nouveau délai de 24 h ne s'applique.")
             return redirect("comptes:verification")
 
         if etape == "demander_message" and not profil.telephone_verifie:
@@ -75,7 +86,9 @@ def verification(request):
             if code_form.is_valid():
                 if CodeVerification.verifier(request.user, code_form.cleaned_data["code"]):
                     profil.telephone_verifie = True
-                    profil.save(update_fields=["telephone_verifie"])
+                    profil.telephone_refuse = False
+                    profil.motif_refus_telephone = ""
+                    profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone"])
                     messages.success(request, "Téléphone vérifié ✔")
                     return redirect("comptes:verification")
                 messages.error(request, "Code incorrect ou expiré. Demandez un nouveau code.")
@@ -95,7 +108,7 @@ def verification(request):
     code_en_cours = None if profil.telephone_verifie else CodeVerification.objects.filter(
         utilisateur=request.user, utilise=False, expire_le__gt=timezone.now()
     ).order_by("-cree_le").first()
-    # Anciennes demandes conservées pour ne pas casser les comptes déjà engagés dans l’ancien parcours.
+    # Anciennes demandes conservées pour ne pas casser les comptes déjà engagés dans l'ancien parcours.
     demande_verif = None if profil.telephone_verifie else DemandeVerification.en_cours(request.user)
     canaux = []
     if demande_verif:
@@ -107,7 +120,7 @@ def verification(request):
         utilisateur=request.user, statut=DemandeVerification.REFUSEE,
         cree_le__gt=timezone.now() - timedelta(days=1)).exists()
     return render(request, "comptes/verification.html", {
-        "profil": profil, "code_form": code_form, "carte_form": carte_form,
+        "profil": profil, "code_form": code_form, "carte_form": carte_form, "telephone_form": telephone_form,
         "code_en_cours": code_en_cours, "demande_verif": demande_verif,
         "canaux": canaux, "message_disponible": CanalVerification.objects.filter(actif=True).exists(),
         "derniere_refusee": derniere_refusee,
@@ -199,7 +212,6 @@ def gestion(request):
         "nb_alertes": len(moderation.utilisateurs_a_surveiller()),
         "nb_membres": User.objects.count(),
         "nb_annonces": Annonce.objects.publiees().count(),
-        "nb_ventes": Vente.objects.filter(annulee=False).count(),
         "meta_title": "Gestion",
     })
 
@@ -263,7 +275,7 @@ def refuser(request, pk):
 
 @staff_requis
 def gestion_telephones(request):
-    """Demandes de codes automatiques à transmettre manuellement sur WhatsApp."""
+    """Codes automatiques à transmettre manuellement sur WhatsApp (visibles uniquement ici, par l'équipe)."""
     q = request.GET.get("q", "").strip()
     maintenant = timezone.now()
     codes_qs = CodeVerification.objects.filter(
@@ -290,15 +302,42 @@ def gestion_telephones(request):
         telephone = entree.utilisateur.profil.telephone
         numero_whatsapp = re.sub(r"\D", "", telephone)
         message = (f"Bonjour {entree.utilisateur.first_name}, voici votre code de vérification OCABIF : {code}. "
-                   f"Il est valable {settings.CODE_TEL_VALIDITE_MIN} minutes. Saisissez-le sur le site OCABIF.")
+                   f"Il est valable {settings.CODE_TEL_VALIDITE_MIN // 60} heures. Saisissez-le sur le site OCABIF.")
         codes.append({
             "objet": entree, "code": code, "telephone": telephone,
             "lien_whatsapp": f"https://wa.me/{numero_whatsapp}?text={quote(message)}" if numero_whatsapp else "",
         })
     return render(request, "comptes/gestion/telephones.html", {
-        "codes": codes, "demandes": demandes, "q": q,
+        "codes": codes, "demandes": demandes, "q": q, "form_refus": RefusForm(),
         "meta_title": "Vérifications WhatsApp",
     })
+
+
+@staff_requis
+@require_POST
+def refuser_code(request, pk):
+    """Refus d'un code de vérification : annonces masquées jusqu'à la correction du numéro et confirmation."""
+    entree = get_object_or_404(CodeVerification.objects.select_related("utilisateur__profil"), pk=pk)
+    form = RefusForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Indiquez un motif de refus.")
+        return redirect("comptes:gestion_telephones")
+    entree.utilise = True
+    entree.code_chiffre = ""
+    entree.save(update_fields=["utilise", "code_chiffre"])
+    profil = entree.utilisateur.profil
+    profil.telephone_refuse = True
+    profil.motif_refus_telephone = form.cleaned_data["motif"]
+    profil.save(update_fields=["telephone_refuse", "motif_refus_telephone"])
+    send_mail(
+        "Votre code de vérification Ocabif a été refusé",
+        f"Bonjour {entree.utilisateur.first_name},\n\nMotif : {profil.motif_refus_telephone}\n"
+        f"Vous pouvez corriger votre numéro puis redemander un code ici (aucun nouveau délai de 24 h ne s'applique) : "
+        f"{settings.SITE_URL}{reverse('comptes:verification')}\n\n— L'équipe Ocabif",
+        None, [entree.utilisateur.email], fail_silently=True,
+    )
+    messages.info(request, "Code refusé : le membre peut corriger son numéro et redemander un code, sans nouveau délai de 24 h.")
+    return redirect("comptes:gestion_telephones")
 
 
 @staff_requis
@@ -313,7 +352,9 @@ def confirmer_telephone(request, pk):
     else:
         send_mail(
             "Votre téléphone est confirmé ✔",
-            f"Bonjour {demande.utilisateur.first_name},\n\nVotre numéro {demande.telephone} est confirmé. Prochaine étape : envoyer votre carte d'étudiant.\n{settings.SITE_URL}{reverse('comptes:verification')}\n\n— L'équipe Ocabif",
+            f"Bonjour {demande.utilisateur.first_name},\n\nVotre numéro {demande.telephone} est confirmé. "
+            f"Vous pouvez dès maintenant publier, contacter les vendeurs et noter : la carte d'étudiant n'est exigée "
+            f"qu'au-delà de 2 publications sans carte.\n{settings.SITE_URL}\n\n— L'équipe Ocabif",
             None, [demande.utilisateur.email], fail_silently=True,
         )
         messages.success(request, f"{demande.telephone} confirmé pour {demande.utilisateur.get_full_name()}.")
