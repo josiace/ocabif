@@ -1,0 +1,24 @@
+makemigrations --check : exit 0
+--- makemigrations ---
+No changes detected
+tests : exit 
+--- tests ---
+Creating test database for alias 'default'...
+../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/runner/work/ocabif/ocabif/staticfiles/
+  mw_instance = middleware(adapted_handler)
+...........................................................................F....................................................................................
+======================================================================
+FAIL: test_refus_code_et_secours_sur_membre_confirme_sans_effet_profil (comptes.tests_provisoire.Point1ClotureApresConfirmationTests.test_refus_code_et_secours_sur_membre_confirme_sans_effet_profil)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/ocabif/ocabif/comptes/tests_provisoire.py", line 398, in test_refus_code_et_secours_sur_membre_confirme_sans_effet_profil
+    self.assertContains(r, "déjà confirmé")
+AssertionError: 404 != 200 : Couldn't retrieve content: Response code was 404 (expected 200)
+
+----------------------------------------------------------------------
+Ran 162 tests in 5.102s
+
+FAILED (failures=1)
+Destroying test database for alias 'default'...
+Found 162 test(s).
+System check identified no issues (0 silenced).
