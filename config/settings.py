@@ -56,7 +56,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.csrf.middleware.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -173,7 +173,7 @@ ANNONCES_PAR_PAGE = 12
 DEMANDE_DUREE_JOURS = 60
 DEMANDES_ACTIVES_MAX = 5
 MAX_UPLOAD_OCTETS = 8 * 1024 * 1024
-CODE_TEL_VALIDITE_MIN = 10
+CODE_TEL_VALIDITE_MIN = 1440  # 24 h
 CODE_TEL_MAX_TENTATIVES = 5
 CODE_TEL_DELAI_RENVOI_S = 60
 CODE_TEL_MAX_PAR_HEURE = 5
@@ -181,6 +181,12 @@ CODE_TEL_MAX_PAR_HEURE = 5
 VERIF_MESSAGE_VALIDITE_H = 24
 VERIF_MESSAGE_MAX_PAR_JOUR = 5
 MESSAGES_MAX_PAR_MINUTE = 20
+# Vérification provisoire : pendant VERIF_PROVISOIRE_H après l'inscription, un membre au
+# téléphone non confirmé, non refusé et non suspendu peut publier et répondre aux
+# conversations, mais pas en démarrer ni noter.
+VERIF_PROVISOIRE_H = 24
+# Publications maximum sans carte envoyée (total cumulé : supprimer ou vendre ne redonne pas de place).
+PUB_SANS_CARTE_MAX = 2
 
 # Fournisseur de SMS : par défaut affiche le code dans la console (développement).
 # Pour la production, écrire une fonction f(numero, message) et la référencer ici.
