@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from annonces.models import Annonce
-from comptes.decorators import verifie_requis
+from comptes.decorators import membre_actif_requis, telephone_requis
 
 from .models import Conversation, Message
 from .notifications import notifier_nouveau_message
@@ -60,7 +60,7 @@ def liste(request):
     return render(request, "messagerie/liste.html", {"conversations": conversations, "meta_title": "Mes messages"})
 
 
-@verifie_requis
+@telephone_requis
 @require_POST
 def demarrer(request, annonce_pk):
     """Premier message d'un acheteur depuis la page d'une annonce."""
@@ -93,7 +93,7 @@ def demarrer(request, annonce_pk):
 def conversation(request, pk):
     conv = _conversation_du_participant(request, pk)
     if request.method == "POST":
-        if not request.user.profil.peut_agir:
+        if not request.user.profil.peut_ecrire:
             messages.error(request, "Votre compte ne peut pas envoyer de message pour le moment.")
         elif not conv.est_ouverte:
             messages.info(request, "Cette discussion est fermée.")
@@ -137,7 +137,7 @@ def nouveaux(request, pk):
     })
 
 
-@verifie_requis
+@membre_actif_requis
 @require_POST
 def rouvrir(request, pk):
     """L'acheteur accepte de reprendre une discussion fermée parce que la vente a été annulée."""
