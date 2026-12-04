@@ -414,6 +414,12 @@ class DemandeVerification(models.Model):
         profil.telephone_refuse = False
         profil.motif_refus_telephone = ""
         profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone"])
+        # Toute confirmation clôture les autres demandes et codes en attente du membre :
+        # plus rien à traiter pour l'équipe, aucun risque de refus sur un profil confirmé.
+        DemandeVerification.objects.filter(utilisateur=self.utilisateur, statut=self.EN_ATTENTE).exclude(pk=self.pk).update(
+            statut=self.REFUSEE, traite_le=timezone.now(), traite_par=par
+        )
+        CodeVerification.objects.filter(utilisateur=self.utilisateur, utilise=False).update(utilise=True, code_chiffre="")
         return True
 
     def refuser(self, par):

@@ -107,12 +107,12 @@ def _liste(request, categorie=None):
 
     if categorie:
         titre_seo = f"{categorie.nom} d'occasion à Bamako — annonces entre étudiants | Ocabif"
-        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion à Bamako, vendues par des étudiants vérifiés."
+        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion à Bamako, vendues par des étudiants au numéro confirmé."
         chemin = categorie.get_absolute_url()
         ariane = _fil_ariane(("Accueil", "/"), ("Annonces", "/annonces/"), (categorie.nom, chemin))
     else:
         titre_seo = "Toutes les annonces d'occasion entre étudiants | Ocabif"
-        description = "Parcourez les annonces d'occasion publiées par des étudiants vérifiés au Mali : livres, électronique, vêtements, mobilier."
+        description = "Parcourez les annonces d'occasion publiées par des étudiants au Mali : livres, électronique, vêtements, mobilier."
         chemin = "/annonces/"
         ariane = _fil_ariane(("Accueil", "/"), ("Annonces", chemin))
     if request.GET.get("q"):
@@ -217,6 +217,10 @@ def _traiter_formulaire(request, form, annonce=None):
         form.add_error(None, erreur)
         return None
     if not form.is_valid():
+        return None
+    # Modification d'une annonce déjà en ligne : impossible de retirer toutes les photos.
+    if annonce is not None and annonce.est_publiee and deja == 0 and not nouvelles:
+        form.add_error(None, ValidationError("Une annonce en ligne doit garder au moins une photo."))
         return None
 
     publier = request.POST.get("action") == "publier"

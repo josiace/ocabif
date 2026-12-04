@@ -188,7 +188,8 @@ def proposer(request, pk):
     if demande.auteur_id == request.user.pk:
         messages.info(request, "C'est votre propre recherche.")
         return redirect(retour)
-    if not demande.est_active or demande.auteur.profil.suspendu:
+    if not demande.est_active or demande.auteur.profil.annonces_masquees:
+        # Recherche expirée, suspendue, ou auteur masqué (délai dépassé, code refusé, carte refusée, suspension).
         messages.info(request, "Cette recherche n'est plus d'actualité.")
         return redirect(retour)
     annonce_id = request.POST.get("annonce", "")
