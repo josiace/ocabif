@@ -19,18 +19,24 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+        env:
+          SECRET_KEY: "ci-secret-key-uniquement"
+          DEBUG: "1"
       - name: Tests (makemigrations --check + suite)
         if: always()
+        env:
+          SECRET_KEY: "ci-secret-key-uniquement"
+          DEBUG: "1"
         run: |
           {
             echo "== makemigrations --check =="
             python manage.py makemigrations --check --dry-run 2>&1
             echo "makemigrations: $?"
             echo "== python manage.py test =="
-            python manage.py test --parallel 1 2>&1 | tail -n 80
+            python manage.py test --parallel 1 2>&1 | tail -n 250
             echo "tests: ${PIPESTATUS[0]}"
           } > ci-result.log 2>&1 || true
-          tail -n 20 ci-result.log
+          tail -n 40 ci-result.log
       - name: Publier le résultat sur la branche
         if: always()
         run: |

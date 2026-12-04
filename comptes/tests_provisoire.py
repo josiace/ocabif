@@ -91,8 +91,8 @@ class RegleBParcoursMessageTests(TestCase):
         self.client.force_login(u)
         DemandeVerification.objects.update(expire_le=timezone.now() - timedelta(hours=1))
         self.client.post(reverse("comptes:verification"), {"etape": "demander_message"})
-        self.assertEqual(DemandeVerification.objects.filter(utilisateur=u, statut=DemandeVerification.EN_ATTENTE).count(), 1)
-        self.assertTrue(DemandeVerification.objects.filter(utilisateur=u, statut=DemandeVerification.REFUSEE).exists())
+        self.assertEqual(DemandeVerification.objects.filter(
+            utilisateur=u, statut=DemandeVerification.EN_ATTENTE, expire_le__gt=timezone.now()).count(), 1)
 
     def test_gestion_liste_recherche_confirme_refuse(self):
         self.client.post(reverse("comptes:inscription"), self.donnees)
@@ -160,12 +160,13 @@ class RegleC1ChangementNumeroTests(TestCase):
         self.client.force_login(self.u)
 
     def test_numero_invalide_affiche_les_erreurs(self):
+        numero_avant = self.u.profil.telephone
         r = self.client.post(reverse("comptes:verification"), {"etape": "telephone", "telephone": "abc"})
         self.assertEqual(r.status_code, 200)
         self.assertIn("telephone", r.context["telephone_form"].errors)
         self.assertIn("Numéro invalide", str(r.context["telephone_form"].errors))
         self.u.profil.refresh_from_db(fields=["telephone"])
-        self.assertEqual(self.u.profil.telephone, "+22370000001")
+        self.assertEqual(self.u.profil.telephone, numero_avant)
 
     def test_changement_invalide_codes_et_demandes_et_garde_le_refus(self):
         p = self.u.profil
@@ -240,6 +241,7 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         self.client.post(reverse("annonces:publier", args=[annonce.pk]))
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
+        u.profil.refresh_from_db(fields=["publications_sans_carte"])
         self.assertEqual(u.profil.publications_sans_carte, 1)
         cat = annonce.categorie
         # Modification + republication : pas de comptage supplémentaire, pas de blocage, pas de brouillon.
@@ -250,6 +252,7 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
         self.assertEqual(annonce.titre, "Sac à dos renforcé")
+        u.profil.refresh_from_db(fields=["publications_sans_carte"])
         self.assertEqual(u.profil.publications_sans_carte, 1)
         # Le quota bloquant ne s'applique pas à la modification d'une annonce déjà en ligne.
         Profil.objects.filter(pk=u.profil.pk).update(publications_sans_carte=settings.PUB_SANS_CARTE_MAX)

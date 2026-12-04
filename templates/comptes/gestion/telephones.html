@@ -17,7 +17,7 @@
     Numéro attendu (expéditeur du message) : <strong>{{ item.telephone }}</strong><br>
     Code du message : <strong class="code-verif">{{ item.objet.code }}</strong><br>
     <span class="discret">Demandé le {{ item.objet.cree_le|date:"j F à H:i" }} · expire dans {{ item.objet.expire_le|timeuntil }} ·
-    {% if item.expiree_provisoire %}<strong>délai provisoire dépassé : contenus déjà masqués</strong>{% else %}masquage des contenus dans {{ item.masquage_dans|timeuntil }}{% endif %}</span></p>
+    {% if item.expiree_provisoire %}<strong>délai provisoire dépassé : contenus déjà masqués</strong>{% else %}masquage des contenus dans {{ item.masquage_le|timeuntil }}{% endif %}</span></p>
     <div class="actions">
       <form method="post" action="{% url 'comptes:confirmer_telephone' item.objet.pk %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Confirmer (après comparaison du numéro de l'expéditeur)</button></form>
       <a class="btn btn-whatsapp" href="{{ item.lien_whatsapp }}" target="_blank" rel="noopener">Voir le numéro sur WhatsApp</a>
