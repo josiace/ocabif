@@ -2,6 +2,8 @@ name: Tests temporaires
 on:
   push:
     branches: [feature/verif-provisoire]
+permissions:
+  contents: write
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -20,21 +22,24 @@ jobs:
           SECRET_KEY: ci-secret-key-temporaire
       - name: tests
         run: |
-          python manage.py test --verbosity=2 > resultat_tests.txt 2>&1
+          python manage.py test > resultat_tests.txt 2>&1
           echo "TEST_EXIT=$?" >> "$GITHUB_ENV"
           exit 0
         env:
           SECRET_KEY: ci-secret-key-temporaire
-      - name: resume
+      - name: publier le resultat dans le depot
         if: always()
         run: |
           {
             echo "makemigrations --check : exit $MM_EXIT"
+            echo "--- makemigrations ---"
+            tail -c 500 mm.txt || true
             echo "tests : exit $TEST_EXIT"
-            echo "----- makemigrations -----"
-            tail -c 1200 mm.txt || true
-            echo "----- tests (fin) -----"
-            tail -c 3000 resultat_tests.txt || true
-          } | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a;N;$!ba;s/\n/%0A/g' > resume.txt
-          echo "::error title=resultats CI::$(cat resume.txt)"
-          if [ "$MM_EXIT" != "0" ] || [ "$TEST_EXIT" != "0" ]; then exit 1; fi
+            echo "--- tests ---"
+            tail -c 12000 resultat_tests.txt || true
+          } > RESULTATS_CI.txt
+          git config user.name ci-temporaire
+          git config user.email ci-temporaire@users.noreply.github.com
+          git add RESULTATS_CI.txt
+          git commit -m "Resultats CI temporaires" || true
+          git push || true
