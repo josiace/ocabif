@@ -1,16 +1,20 @@
 name: Tests
 
-on: pull_request
+on:
+  pull_request:
+    paths-ignore:
+      - "ci-result.log"
 
 permissions:
-  contents: read
-  pull-requests: write
+  contents: write
 
 jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -20,11 +24,12 @@ jobs:
       - name: Suite de tests
         run: |
           set -o pipefail
-          python manage.py test --parallel 1 2>&1 | tee /tmp/tests.log
-          tail -n 60 /tmp/tests.log > /tmp/summary.txt || true
-      - name: Commenter le résultat sur la PR
+          python manage.py test --parallel 1 2>&1 | tail -n 80 | tee ci-result.log
+      - name: Publier le résultat sur la branche
         if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh pr comment ${{ github.event.number }} --repo ${{ github.repository }} --body-file /tmp/summary.txt || true
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add ci-result.log
+          git commit -m "ci: résultat des tests" || exit 0
+          git push
