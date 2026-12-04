@@ -30,7 +30,7 @@ def _est_proprietaire(request, demande):
 def liste(request):
     form = RechercheDemandeForm(request.GET)
     d = form.cleaned_data if form.is_valid() else {}
-    qs = Demande.objects.actives().complet()
+    qs = Demande.objects.visibles().complet()
     categorie = None
     if d.get("categorie"):
         categorie = Categorie.objects.filter(slug=d["categorie"]).first()
@@ -57,6 +57,8 @@ def detail(request, slug, pk):
     proprietaire = _est_proprietaire(request, demande)
     if demande.statut == Demande.SUSPENDUE and not (proprietaire or request.user.is_staff):
         raise Http404
+    if demande.auteur.profil.annonces_masquees and not (proprietaire or request.user.is_staff):
+        raise Http404  # délai dépassé, code refusé, carte refusée ou compte suspendu
     if slug != demande.slug:
         return redirect(demande.get_absolute_url(), permanent=True)
     if demande.est_active and not proprietaire:
@@ -68,7 +70,7 @@ def detail(request, slug, pk):
     )
     if peut_proposer:
         deja_proposees = set(demande.propositions.filter(annonce__vendeur=request.user).values_list("annonce_id", flat=True))
-        annonces_possibles = list(request.user.annonces.filter(statut=Annonce.PUBLIEE).exclude(pk__in=deja_proposees))
+        annonces_possibles = list(Annonce.objects.publiees().filter(vendeur=request.user).exclude(pk__in=deja_proposees))
 
     moyenne, nb_avis = stats_utilisateur(demande.auteur)
     canonical = _url_absolue(demande.get_absolute_url())
@@ -81,7 +83,9 @@ def detail(request, slug, pk):
         "meta_title": f"Je cherche : {demande.titre}{budget} | {demande.ville} | Ocabif",
         "meta_description": demande.description_courte, "canonical": canonical,
         "og_image": _url_absolue(f"/je-cherche/{demande.pk}/apercu.jpg"),
-        "robots": "index,follow" if demande.est_active else "noindex,follow",
+        "robots": (
+            "index,follow" if demande.est_active and not demande.auteur_en_verification else "noindex,follow"
+        ),
         "jsonld": _jsonld(_fil_ariane(("Accueil", "/"), ("Je cherche", "/je-cherche/"), (demande.titre, demande.get_absolute_url()))),
     })
 
@@ -90,7 +94,7 @@ def detail(request, slug, pk):
 def apercu(request, pk):
     """Image de partage 1200×630 (WhatsApp, Facebook) : « Je cherche … » + budget."""
     demande = get_object_or_404(Demande.objects.complet(), pk=pk)
-    if demande.statut == Demande.SUSPENDUE:
+    if demande.statut == Demande.SUSPENDUE or (demande.auteur.profil.annonces_masquees and not request.user.is_staff):
         raise Http404
     image = apercu_texte("JE CHERCHE", demande.titre, demande.budget_txt and f"Budget : {demande.budget_txt}", f"{demande.ville} · Ocabif")
     return HttpResponse(image, content_type="image/jpeg")
@@ -188,7 +192,7 @@ def proposer(request, pk):
         messages.info(request, "Cette recherche n'est plus d'actualité.")
         return redirect(retour)
     annonce_id = request.POST.get("annonce", "")
-    annonce = Annonce.objects.filter(pk=annonce_id, vendeur=request.user, statut=Annonce.PUBLIEE).first() if annonce_id.isdigit() else None
+    annonce = Annonce.objects.publiees().filter(pk=annonce_id, vendeur=request.user).first() if annonce_id.isdigit() else None
     if annonce is None:
         messages.warning(request, "Choisissez une de vos annonces en ligne à proposer.")
         return redirect(retour)
