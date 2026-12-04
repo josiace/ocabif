@@ -5,23 +5,12 @@ makemigrations: 0
 Creating test database for alias 'default'...
 ../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/runner/work/ocabif/ocabif/staticfiles/
   mw_instance = middleware(adapted_handler)
-.......................................................................................F.................................................................
-======================================================================
-FAIL: test_modifier_ne_compte_pas_une_publication (comptes.tests_provisoire.RegleC3ModificationAnnonceEnLigneTests.test_modifier_ne_compte_pas_une_publication)
+.........................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_provisoire.py", line 254, in test_modifier_ne_compte_pas_une_publication
-    self.assertEqual(annonce.titre, "Sac à dos renforcé")
-AssertionError: 'Sac à dos' != 'Sac à dos renforcé'
-- Sac à dos
-+ Sac à dos renforcé
+Ran 155 tests in 4.234s
 
-
-----------------------------------------------------------------------
-Ran 155 tests in 4.982s
-
-FAILED (failures=1)
+OK
 Destroying test database for alias 'default'...
 Found 155 test(s).
 System check identified no issues (0 silenced).
-tests: 1
+tests: 0
