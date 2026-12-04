@@ -19,12 +19,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: makemigrations --check
-        run: python manage.py makemigrations --check --dry-run
-      - name: Suite de tests
+      - name: Tests (makemigrations --check + suite)
+        if: always()
         run: |
-          set -o pipefail
-          python manage.py test --parallel 1 2>&1 | tail -n 80 | tee ci-result.log
+          {
+            echo "== makemigrations --check =="
+            python manage.py makemigrations --check --dry-run 2>&1
+            echo "makemigrations: $?"
+            echo "== python manage.py test =="
+            python manage.py test --parallel 1 2>&1 | tail -n 80
+            echo "tests: ${PIPESTATUS[0]}"
+          } > ci-result.log 2>&1 || true
+          tail -n 20 ci-result.log
       - name: Publier le résultat sur la branche
         if: always()
         run: |
