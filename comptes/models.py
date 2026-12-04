@@ -82,7 +82,7 @@ class Profil(models.Model):
         "téléphone refusé", default=False,
         help_text="L'équipe a refusé le dernier code : annonces masquées jusqu'à la confirmation d'un numéro corrigé.",
     )
-    motif_refus_telephone = models.CharField("motif du refus du téléphone", max_length=200, blank=True)
+    motif_refus_telephone = models.CharField("motif du refus du téléphone", max_length=200, blank=True, default="")
     publications_sans_carte = models.PositiveSmallIntegerField(
         "publications sans carte", default=0,
         help_text="Total cumulé : supprimer ou vendre une annonce ne redonne pas de place.",

@@ -173,18 +173,18 @@ ANNONCES_PAR_PAGE = 12
 DEMANDE_DUREE_JOURS = 60
 DEMANDES_ACTIVES_MAX = 5
 MAX_UPLOAD_OCTETS = 8 * 1024 * 1024
-CODE_TEL_VALIDITE_MIN = 1440  # 24 h
+CODE_TEL_VALIDITE_MIN = 1440  # 24 h (code de secours envoyé par l'équipe)
 CODE_TEL_MAX_TENTATIVES = 5
 CODE_TEL_DELAI_RENVOI_S = 60
 CODE_TEL_MAX_PAR_HEURE = 5
-# Vérification du téléphone par message entrant (WhatsApp / SMS) confirmée par l'équipe.
-VERIF_MESSAGE_VALIDITE_H = 24
+# Vérification du téléphone par message entrant (WhatsApp / SMS) confirmée par l'équipe : la demande reste valable 72 h.
+VERIF_MESSAGE_VALIDITE_H = 72
 VERIF_MESSAGE_MAX_PAR_JOUR = 5
 MESSAGES_MAX_PAR_MINUTE = 20
 # Vérification provisoire : pendant VERIF_PROVISOIRE_H après l'inscription, un membre au
 # téléphone non confirmé, non refusé et non suspendu peut publier et répondre aux
-# conversations, mais pas en démarrer ni noter.
-VERIF_PROVISOIRE_H = 24
+# conversations, mais pas en démarrer ni noter. Passé ce délai, ses contenus sont masqués.
+VERIF_PROVISOIRE_H = 48
 # Publications maximum sans carte envoyée (total cumulé : supprimer ou vendre ne redonne pas de place).
 PUB_SANS_CARTE_MAX = 2
 

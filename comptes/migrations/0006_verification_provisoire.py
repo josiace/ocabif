@@ -18,6 +18,11 @@ class Migration(migrations.Migration):
             name="motif_refus_telephone",
             field=models.CharField(blank=True, default="", max_length=200, verbose_name="motif du refus du téléphone"),
         ),
+        migrations.AlterField(
+            model_name="profil",
+            name="motif_refus_telephone",
+            field=models.CharField(blank=True, default="", max_length=200, verbose_name="motif du refus du téléphone"),
+        ),
         migrations.AddField(
             model_name="profil",
             name="publications_sans_carte",
