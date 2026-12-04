@@ -246,7 +246,7 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         cat = annonce.categorie
         # Modification + republication : pas de comptage supplémentaire, pas de blocage, pas de brouillon.
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
-            "titre": "Sac à dos renforcé", "categorie": cat.pk, "description": "Description.", "prix": 9000,
+            "titre": "Sac à dos renforcé", "categorie": cat.pk, "description": "Description détaillée de l'objet.", "prix": 9000,
             "etat": "bon", "ville": "Bamako", "action": "publier",
         })
         annonce.refresh_from_db()
@@ -258,7 +258,7 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         Profil.objects.filter(pk=u.profil.pk).update(publications_sans_carte=settings.PUB_SANS_CARTE_MAX)
         u.profil.refresh_from_db()
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
-            "titre": "Sac à dos ultime", "categorie": cat.pk, "description": "Description.", "prix": 9000,
+            "titre": "Sac à dos ultime", "categorie": cat.pk, "description": "Description détaillée de l'objet.", "prix": 9000,
             "etat": "bon", "ville": "Bamako", "action": "publier",
         })
         annonce.refresh_from_db()
