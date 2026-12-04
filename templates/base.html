@@ -63,7 +63,7 @@
     </div>
   </header>
 
-  {% if user.is_authenticated and not user.profil.peut_agir and not user.profil.suspendu and request.resolver_match.url_name != 'verification' %}
+  {% if user.is_authenticated and not user.profil.telephone_verifie and not user.profil.suspendu and request.resolver_match.url_name != 'verification' %}
   <div class="bandeau-verif" role="status">
     <div class="conteneur">
       {% icone "shield-check" %}
