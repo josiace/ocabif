@@ -1,4 +1,5 @@
 import tempfile
+from datetime import timedelta
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -127,8 +128,17 @@ class PublicationTests(TestCase):
         self.assertEqual(annonce.photos.count(), 2)
         self.assertTrue(annonce.photos.first().image.name.endswith(".webp"))
 
-    def test_membre_non_verifie_ne_peut_que_creer_un_brouillon(self):
+    def test_membre_provisoire_peut_publier_pendant_le_delai(self):
+        u = creer_membre(verifie=False)  # téléphone non confirmé, dans le délai provisoire
+        self.client.force_login(u)
+        self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test()]})
+        self.assertEqual(Annonce.objects.get(titre="Blouse blanche taille M").statut, Annonce.PUBLIEE)
+
+    def test_delai_provisoire_expire_bloque_la_publication(self):
+        from django.utils import timezone
+        from comptes.models import Profil
         u = creer_membre(verifie=False)
+        Profil.objects.filter(pk=u.profil.pk).update(date_inscription=timezone.now() - timedelta(hours=49))
         self.client.force_login(u)
         self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test()]})
         self.assertEqual(Annonce.objects.get(titre="Blouse blanche taille M").statut, Annonce.BROUILLON)
