@@ -1,0 +1,21 @@
+name: Tests temporaires
+on:
+  push:
+    branches: [feature/verif-provisoire]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: makemigrations --check
+        run: python manage.py makemigrations --check --dry-run
+        env:
+          SECRET_KEY: ci-secret-key-temporaire
+      - name: tests
+        run: python manage.py test --verbosity=2
+        env:
+          SECRET_KEY: ci-secret-key-temporaire
