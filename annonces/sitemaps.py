@@ -14,7 +14,12 @@ class AnnoncesSitemap(_Base):
     priority = 0.8
 
     def items(self):
-        return Annonce.objects.publiees().order_by("-date_modification")
+        # Hors sitemap : annonces des vendeurs au téléphone pas encore confirmé (vérification en cours).
+        return (
+            Annonce.objects.publiees()
+            .exclude(vendeur__profil__telephone_verifie=False)
+            .order_by("-date_modification")
+        )
 
     def lastmod(self, obj):
         return obj.date_modification
