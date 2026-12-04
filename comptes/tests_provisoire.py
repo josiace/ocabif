@@ -316,3 +316,144 @@ class Regles8VerifiesEtSuspensionTests(TestCase):
         self.assertTrue(p.annonces_masquees)
         self.assertNotIn(annonce, Annonce.objects.publiees())
         self.assertNotIn(annonce, list(AnnoncesSitemap().items()))
+
+
+
+class Point1ClotureApresConfirmationTests(TestCase):
+    """Toute confirmation clôture demandes et codes en attente ; refus sans effet sur un profil confirmé."""
+
+    donnees = {
+        "first_name": "Fatoumata", "last_name": "Keita", "email": "fatou@example.com", "telephone": "76 11 22 33",
+        "faculte": "FAPH", "password1": "un-mot-de-passe-solide-9", "password2": "un-mot-de-passe-solide-9", "accepte": "on",
+    }
+
+    def setUp(self):
+        CanalVerification.objects.create(type="whatsapp", operateur="orange", numero="70 11 22 33", ordre=1)
+        self.client.post(reverse("comptes:inscription"), self.donnees)
+        self.u = Profil.objects.exclude(telephone="").first().utilisateur
+        self.staff = creer_membre("equipe-cloture@example.com", staff=True)
+
+    def demande(self):
+        return DemandeVerification.objects.get(utilisateur=self.u, statut=DemandeVerification.EN_ATTENTE)
+
+    def test_confirmation_par_code_secours_clore_les_demandes_et_codes(self):
+        demande = self.demande()
+        self.client.force_login(self.staff)
+        self.client.post(reverse("comptes:envoyer_code_secours", args=[demande.pk]))
+        code = CodeVerification.objects.get(utilisateur=self.u, utilise=False).lire_code_pour_equipe()
+        self.client.force_login(self.u)
+        self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": code})
+        self.u.profil.refresh_from_db()
+        self.assertTrue(self.u.profil.telephone_verifie)
+        demande.refresh_from_db()
+        self.assertNotEqual(demande.statut, DemandeVerification.EN_ATTENTE)
+        self.assertFalse(CodeVerification.objects.filter(utilisateur=self.u, utilise=False).exists())
+        # La gestion ne liste plus aucune demande pour ce membre confirmé.
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse("comptes:gestion_telephones"))
+        self.assertNotContains(r, demande.code)
+        self.assertEqual(r.context["demandes"], [])
+
+    def test_confirmation_par_equipe_clore_les_autres_demandes_et_codes(self):
+        demande = self.demande()
+        CodeVerification.emettre(self.u)
+        residue = DemandeVerification.objects.create(
+            utilisateur=self.u, code="OCA-000009", telephone=self.u.profil.telephone,
+            expire_le=timezone.now() + timedelta(hours=2),
+        )
+        self.client.force_login(self.staff)
+        self.client.post(reverse("comptes:confirmer_telephone", args=[demande.pk]))
+        self.u.profil.refresh_from_db()
+        self.assertTrue(self.u.profil.telephone_verifie)
+        residue.refresh_from_db()
+        self.assertEqual(residue.statut, DemandeVerification.REFUSEE)
+        self.assertTrue(CodeVerification.objects.filter(utilisateur=self.u).exclude(code_chiffre="").exists() is False)
+
+    def test_refus_demande_sur_membre_confirme_ne_touche_pas_au_profil(self):
+        demande = self.demande()
+        self.client.force_login(self.staff)
+        self.client.post(reverse("comptes:confirmer_telephone", args=[demande.pk]))
+        residue = DemandeVerification.objects.create(
+            utilisateur=self.u, code="OCA-000008", telephone=self.u.profil.telephone,
+            expire_le=timezone.now() + timedelta(hours=2),
+        )
+        r = self.client.post(reverse("comptes:refuser_telephone", args=[residue.pk]), {"motif": "Test"})
+        self.assertContains(r, "déjà confirmé")
+        self.u.profil.refresh_from_db()
+        self.assertTrue(self.u.profil.telephone_verifie)
+        self.assertFalse(self.u.profil.telephone_refuse)
+        self.assertEqual(self.u.profil.motif_refus_telephone, "")
+        residue.refresh_from_db()
+        self.assertEqual(residue.statut, DemandeVerification.REFUSEE)
+
+    def test_refus_code_et_secours_sur_membre_confirme_sans_effet_profil(self):
+        demande = self.demande()
+        self.client.force_login(self.staff)
+        self.client.post(reverse("comptes:confirmer_telephone", args=[demande.pk]))
+        code = CodeVerification.emettre(self.u)
+        r = self.client.post(reverse("comptes:refuser_code", args=[code.pk]), {"motif": "Test"})
+        self.assertContains(r, "déjà confirmé")
+        r = self.client.post(reverse("comptes:envoyer_code_secours", args=[demande.pk]))
+        self.assertContains(r, "déjà confirmé")
+        self.u.profil.refresh_from_db()
+        self.assertTrue(self.u.profil.telephone_verifie)
+        self.assertFalse(self.u.profil.telephone_refuse)
+        self.assertEqual(self.u.profil.motif_refus_telephone, "")
+        self.assertFalse(CodeVerification.objects.filter(utilisateur=self.u, utilise=False).exists())
+
+    def test_gestion_ne_compte_que_les_demandes_des_non_confirmes(self):
+        demande = self.demande()
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse("comptes:gestion"))
+        self.assertEqual(r.context["nb_telephones"], 1)
+        self.client.post(reverse("comptes:confirmer_telephone", args=[demande.pk]))
+        # Une demande résiduelle en attente pour un membre confirmé n'est ni listée ni comptée.
+        DemandeVerification.objects.create(
+            utilisateur=self.u, code="OCA-000007", telephone=self.u.profil.telephone,
+            expire_le=timezone.now() + timedelta(hours=2),
+        )
+        r = self.client.get(reverse("comptes:gestion"))
+        self.assertEqual(r.context["nb_telephones"], 0)
+        r = self.client.get(reverse("comptes:gestion_telephones"))
+        self.assertEqual(r.context["demandes"], [])
+
+
+class Point2PropositionAuteurMasqueTests(TestCase):
+    def test_proposer_refuse_une_recherche_d_auteur_masque(self):
+        from annonces.models import Categorie
+
+        cat = Categorie.objects.first() or Categorie.objects.create(nom="Livres", slug="livres")
+        auteur = creer_membre(email="auteur-masque@example.com", verifie=False)
+        demande = Demande.objects.create(auteur=auteur, categorie=cat, titre="Calculatrice Texas", description="Recherche d'occasion.")
+        vendeur = creer_membre(email="vendeur-sec@example.com")
+        annonce = creer_annonce(vendeur)
+        vieillir_inscription(auteur.profil, 49)
+        self.client.force_login(vendeur)
+        r = self.client.post(reverse("demandes:proposer", args=[demande.pk]), {"annonce": annonce.pk})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(demande.propositions.count(), 0)
+        self.assertFalse(Conversation.objects.filter(annonce=annonce, acheteur=auteur).exists())
+
+
+class Point3PhotosAnnonceEnLigneTests(TestCase):
+    def test_modifier_ne_peut_pas_retirer_toutes_les_photos(self):
+        from annonces.models import PhotoAnnonce
+
+        u = creer_membre(email="photos@example.com", verifie=False)
+        annonce = creer_annonce(u, titre="Casque de moto", statut=Annonce.BROUILLON)
+        p1 = PhotoAnnonce.objects.create(annonce=annonce, image=image_test())
+        self.client.force_login(u)
+        self.client.post(reverse("annonces:publier", args=[annonce.pk]))
+        annonce.refresh_from_db()
+        self.assertEqual(annonce.statut, Annonce.PUBLIEE)
+        cat = annonce.categorie
+        r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
+            "titre": "Casque de moto intégral", "categorie": cat.pk, "description": "Description détaillée de l'objet.",
+            "prix": 9000, "etat": "bon", "ville": "Bamako", "action": "publier", "supprimer_photos": [p1.pk],
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("__all__", r.context["form"].errors)
+        annonce.refresh_from_db()
+        self.assertEqual(annonce.statut, Annonce.PUBLIEE)
+        self.assertEqual(annonce.photos.count(), 1)
+        self.assertTrue(annonce.photos.filter(pk=p1.pk).exists())
