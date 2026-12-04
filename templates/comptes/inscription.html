@@ -2,7 +2,7 @@
 {% block content %}
 <section class="carte-formulaire">
   <h1>Créer un compte étudiant</h1>
-  <p class="discret">Deux vérifications suivent l'inscription : un code SMS, puis votre carte d'étudiant (supprimée après validation).</p>
+  <p class="discret">À l'inscription, envoyez le message de confirmation depuis votre WhatsApp (déjà écrit pour vous). La carte d'étudiant n'est exigée qu'après 2 publications, et elle est supprimée après validation.</p>
   <form class="formulaire" method="post" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
