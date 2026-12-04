@@ -71,7 +71,7 @@ def demarrer(request, annonce_pk):
     if not annonce.est_publiee:
         messages.info(request, "Cette annonce n'est plus disponible.")
         return redirect(annonce.get_absolute_url())
-    if annonce.vendeur.profil.suspendu:
+    if annonce.vendeur.profil.suspendu or annonce.vendeur.profil.annonces_masquees:
         messages.info(request, "Ce vendeur est momentanément indisponible.")
         return redirect(annonce.get_absolute_url())
     texte = _texte_valide(request)
