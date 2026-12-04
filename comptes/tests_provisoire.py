@@ -31,8 +31,7 @@ class Regle1CodeValide24hTests(TestCase):
         entree = CodeVerification.objects.get(utilisateur=membre, utilise=False)
         restant = entree.expire_le - timezone.now()
         self.assertTrue(timedelta(hours=23, minutes=55) < restant <= timedelta(hours=24))
-        # Visible uniquement par le staff dans /gestion/telephones/
-        self.client.login(username="staff@example.com", password=MOT_DE_PASSE) if False else None
+        # Visible uniquement par le staff dans /gestion/telephones/ (lire_code_pour_equipe)
         self.assertEqual(entree.lire_code_pour_equipe(), code)
 
 
@@ -127,7 +126,8 @@ class Regle4CapSansCarteTests(TestCase):
         self.profil.refresh_from_db(fields=["publications_sans_carte"])
         self.assertEqual(self.profil.publications_sans_carte, 2)
         self.assertFalse(self.profil.peut_publier)
-        creer_annonce(self.membre, titre="Manuel").statut = Annonce.VENDUE  # vendre non plus
+        manuel = creer_annonce(self.membre, titre="Manuel")
+        Annonce.objects.filter(pk=manuel.pk).update(statut=Annonce.VENDUE)  # vendre non plus
         self.profil.refresh_from_db(fields=["publications_sans_carte"])
         self.assertEqual(self.profil.publications_sans_carte, 2)
 
@@ -182,6 +182,7 @@ class Regle5RefusCodeTests(TestCase):
         self.assertFalse(self.profil.telephone_refuse)
         date_inscription = self.profil.date_inscription
         # Nouveau code demandé et saisi : confirmation, tout réapparaît
+        CodeVerification.objects.filter(utilisateur=self.nouveau).delete()  # neutralise le délai de renvoi du test
         code = CodeVerification.emettre(self.nouveau)
         self.assertIsNotNone(code)
         self.assertTrue(CodeVerification.verifier(self.nouveau, code))
