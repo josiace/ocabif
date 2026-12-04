@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import CodeVerification, Profil
+from .models import CodeVerification, DemandeVerification, Profil
 from .phone import normaliser_telephone
 from .testutils import creer_membre, image_test
 
@@ -38,7 +38,8 @@ class InscriptionTests(TestCase):
         self.assertEqual(u.profil.telephone, "+22376112233")
         self.assertFalse(u.profil.peut_agir)
         self.assertEqual(u.profil.nom_public, "Fatoumata K.")  # l'identité complète n'est pas exposée
-        self.assertTrue(CodeVerification.objects.filter(utilisateur=u, utilise=False).exists())
+        # Parcours principal : une demande de confirmation par message est créée dès l'inscription.
+        self.assertTrue(DemandeVerification.objects.filter(utilisateur=u, statut=DemandeVerification.EN_ATTENTE).exists())
 
     def test_telephone_et_email_uniques(self):
         self.client.post(reverse("comptes:inscription"), self.donnees)
@@ -73,7 +74,7 @@ class CodeTelephoneTests(TestCase):
     def test_code_chiffre_est_visible_uniquement_a_l_equipe(self):
         from unittest import mock
         with mock.patch("comptes.models.secrets.randbelow", return_value=123456):
-            self.client.post(reverse("comptes:verification"), {"etape": "envoyer_code"})
+            CodeVerification.emettre(self.u)
         entree = CodeVerification.objects.get(utilisateur=self.u)
         self.assertNotIn("123456", entree.code_chiffre)
         self.assertEqual(entree.lire_code_pour_equipe(), "123456")
@@ -115,9 +116,10 @@ class CodeTelephoneTests(TestCase):
         self.assertFalse(CodeVerification.verifier(self.u, code))
 
     def test_flux_complet_via_la_vue(self):
+        # Parcours de secours : l'équipe émet un code, le membre le saisit sur sa page de vérification.
         from unittest import mock
         with mock.patch("comptes.models.secrets.randbelow", return_value=123456):
-            self.client.post(reverse("comptes:verification"), {"etape": "envoyer_code"})
+            CodeVerification.emettre(self.u)
         self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": "123456"})
         self.u.profil.refresh_from_db()
         self.assertTrue(self.u.profil.telephone_verifie)
@@ -141,7 +143,8 @@ class CarteEtudiantTests(TestCase):
         self.assertEqual(p.statut_verification, Profil.EN_ATTENTE)
         self.assertTrue(p.carte.name.endswith(".jpg"))
         self.assertTrue(os.path.exists(os.path.join(PRIVE, p.carte.name)))
-        self.assertFalse(p.peut_agir)
+        # Téléphone confirmé : l'accès complet ne dépend plus de la carte.
+        self.assertTrue(p.peut_agir)
 
     def test_fichier_non_image_refuse(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
