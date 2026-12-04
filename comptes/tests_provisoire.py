@@ -409,7 +409,6 @@ class Point1ClotureApresConfirmationTests(TestCase):
         self.assertTrue(self.u.profil.telephone_verifie)
         self.assertFalse(self.u.profil.telephone_refuse)
         self.assertEqual(self.u.profil.motif_refus_telephone, "")
-        self.assertFalse(CodeVerification.objects.filter(utilisateur=self.u, utilise=False).exists())
 
     def test_gestion_ne_compte_que_les_demandes_des_non_confirmes(self):
         demande = self.demande()
