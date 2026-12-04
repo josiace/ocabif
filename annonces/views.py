@@ -220,7 +220,6 @@ def _traiter_formulaire(request, form, annonce=None):
         return None
 
     publier = request.POST.get("action") == "publier"
-    deja_en_ligne = objet.pk is not None and objet.est_publiee
     with transaction.atomic():
         objet = form.save(commit=False)
         objet.vendeur = request.user
@@ -231,6 +230,8 @@ def _traiter_formulaire(request, form, annonce=None):
             objet.photos.filter(pk__in=supprimer).delete()
         _enregistrer_photos(objet, nouvelles)
 
+    # Modification d'une annonce déjà en ligne : ni publication comptée, ni quota.
+    deja_en_ligne = objet.est_publiee
     if publier and deja_en_ligne:
         # Modifier une annonce déjà en ligne : ni publication comptée, ni quota, ni passage en brouillon.
         objet.publier()
