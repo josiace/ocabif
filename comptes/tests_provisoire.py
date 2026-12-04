@@ -394,8 +394,13 @@ class Point1ClotureApresConfirmationTests(TestCase):
         objet = CodeVerification.objects.get(utilisateur=self.u, utilise=False)
         r = self.client.post(reverse("comptes:refuser_code", args=[objet.pk]), {"motif": "Test"}, follow=True)
         self.assertContains(r, "déjà confirmé")
-        r = self.client.post(reverse("comptes:envoyer_code_secours", args=[demande.pk]), follow=True)
+        residue = DemandeVerification.objects.create(
+            utilisateur=self.u, code="OCA-000006", telephone=self.u.profil.telephone,
+            expire_le=timezone.now() + timedelta(hours=2),
+        )
+        r = self.client.post(reverse("comptes:envoyer_code_secours", args=[residue.pk]), follow=True)
         self.assertContains(r, "déjà confirmé")
+        self.assertFalse(CodeVerification.objects.filter(utilisateur=self.u, utilise=False).exists())
         self.u.profil.refresh_from_db()
         self.assertTrue(self.u.profil.telephone_verifie)
         self.assertFalse(self.u.profil.telephone_refuse)
