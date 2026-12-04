@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Vérifier mon compte</h1>
-<p>Ocabif n'est ouvert qu'à de vrais étudiants. Cela nous permet d'offrir un lieu où l'on peut se faire confiance. Voici les deux étapes :</p>
+<p>Ocabif n'est ouvert qu'à de vrais étudiants. Cela nous permet d'offrir un lieu où l'on peut se faire confiance.</p>
 
 <ol class="etapes">
   <li class="etape {% if profil.telephone_verifie %}etape-ok{% endif %}">
@@ -12,14 +12,15 @@
     {% else %}
       <p>Votre numéro : <strong>{{ profil.telephone }}</strong></p>
       {% if profil.telephone_refuse %}
-        <p class="alerte alerte-error">Votre code a été refusé par l'équipe. Motif : {{ profil.motif_refus_telephone }}.
-        Corrigez votre numéro ci-dessous puis redemandez un code : aucun nouveau délai de 24 h ne s'applique.</p>
+        <p class="alerte alerte-error">Votre confirmation a été refusée par l'équipe. Motif : {{ profil.motif_refus_telephone }}.
+        Corrigez votre numéro ci-dessous puis renvoyez le message de confirmation : seul un message envoyé depuis le numéro de votre compte permet de lever le refus.</p>
       {% endif %}
       {% if profil.en_verification_provisoire %}
-        <p class="alerte alerte-info">Pendant les 24 h qui suivent votre inscription, vous pouvez publier des annonces et répondre aux discussions existantes, mais pas démarrer de discussion ni noter.</p>
+        <p class="alerte alerte-info">Pendant les {{ verif_provisoire_h }} h qui suivent votre inscription, vous pouvez publier des annonces et répondre aux discussions existantes, mais pas démarrer de discussion ni noter.</p>
       {% elif profil.verif_provisoire_expiree %}
-        <p class="alerte alerte-warning">Le délai de 24 h est écoulé : vos annonces sont masquées jusqu'à la confirmation de votre téléphone.</p>
+        <p class="alerte alerte-warning">Le délai de {{ verif_provisoire_h }} h est écoulé : vos contenus sont masqués jusqu'à la confirmation de votre téléphone.</p>
       {% endif %}
+
       <details{% if profil.telephone_refuse %} open{% endif %}>
         <summary>Corriger mon numéro</summary>
         <form method="post" class="formulaire formulaire-ligne">
@@ -28,23 +29,42 @@
           <button class="btn btn-secondaire" type="submit">Enregistrer le numéro</button>
         </form>
       </details>
+
       {% if demande_verif %}
-        <p>Une ancienne demande est toujours en cours. Envoyez ce message depuis votre téléphone {{ profil.telephone }} à l’un des numéros de l’équipe :</p>
-        <p class="code-verif">{{ demande_verif.code }}</p>
-        <div class="actions canaux">{% for c in canaux %}<a class="btn {% if c.type == 'whatsapp' %}btn-whatsapp{% else %}btn-secondaire{% endif %}" href="{{ c.lien }}" {% if c.type == 'whatsapp' %}target="_blank" rel="noopener"{% endif %}>{{ c.libelle }}</a>{% endfor %}</div>
-        <p class="discret">Cette demande utilise l’ancien parcours et reste traitable par l’équipe.</p>
-      {% elif code_en_cours %}
-        <p class="alerte alerte-info">Votre demande a été transmise à l’équipe. Nous allons vous envoyer votre code à 6 chiffres directement sur WhatsApp. Le code expire dans {{ code_en_cours.expire_le|timeuntil }}.</p>
-        <form method="post" class="formulaire formulaire-ligne">
-          {% csrf_token %}<input type="hidden" name="etape" value="verifier_code">
-          {% include "partials/champ.html" with champ=code_form.code %}
-          <button class="btn btn-accent" type="submit">Vérifier mon numéro</button>
-        </form>
-        <p class="discret">Vous n’avez pas encore reçu le message ? Vérifiez que votre numéro WhatsApp est correct, puis patientez quelques instants. Un nouveau code pourra être demandé après le délai de sécurité.</p>
+        <div class="confirmation-etape">
+          <p><strong>Envoyez ce message depuis votre numéro {{ profil.telephone }} (le numéro de votre compte), puis appuyez sur Envoyer.</strong>
+          Le message est déjà écrit, avec votre code : l'équipe le reçoit et confirme votre numéro.</p>
+          <p class="code-verif">{{ demande_verif.code }}</p>
+          {% if canaux_whatsapp %}
+            <div class="actions canaux">
+              {% for c in canaux_whatsapp %}<a class="btn btn-whatsapp btn-grand" href="{{ c.lien }}" target="_blank" rel="noopener">Confirmer sur WhatsApp ({{ c.libelle }})</a>{% endfor %}
+            </div>
+          {% endif %}
+          {% if canaux_sms %}
+            <div class="actions canaux">
+              {% for c in canaux_sms %}<a class="btn btn-secondaire" href="{{ c.lien }}">Envoyer par SMS ({{ c.libelle }})</a>{% endfor %}
+            </div>
+          {% endif %}
+          <p class="discret">La demande est valable {{ verif_message_h }} h. Si elle a expiré, utilisez le bouton ci-dessous pour en générer une autre.</p>
+        </div>
       {% else %}
-        {% if derniere_refusee %}<p class="alerte alerte-error">Votre dernière demande de vérification a été refusée. Contactez l’équipe si vous pensez qu’il s’agit d’une erreur.</p>{% endif %}
-        <p>Appuyez sur le bouton ci-dessous. OCABIF générera automatiquement un code sécurisé. Un administrateur vous le transmettra manuellement sur WhatsApp.</p>
-        <form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="etape" value="envoyer_code"><button class="btn btn-accent" type="submit">Demander mon code WhatsApp</button></form>
+        <p>Générez votre message de confirmation, puis envoyez-le depuis WhatsApp.</p>
+      {% endif %}
+      <form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="etape" value="demander_message"><button class="btn btn-accent" type="submit">{% if demande_verif %}Générer un nouveau message de confirmation{% else %}Générer mon message de confirmation{% endif %}</button></form>
+      {% if not message_disponible %}
+        <p class="alerte alerte-warning">Aucun numéro de confirmation n'est configuré pour le moment. Écrivez-nous à l'adresse indiquée en bas de page : nous confirmerons votre numéro manuellement.</p>
+      {% endif %}
+
+      {% if code_en_cours %}
+        <div class="confirmation-secours">
+          <p class="alerte alerte-info"><strong>L'équipe vous a envoyé un code de secours</strong> (si le numéro de l'expéditeur était invisible).
+          Saisissez-le ci-dessous :</p>
+          <form method="post" class="formulaire formulaire-ligne">
+            {% csrf_token %}<input type="hidden" name="etape" value="verifier_code">
+            {% include "partials/champ.html" with champ=code_form.code %}
+            <button class="btn btn-accent" type="submit">Vérifier mon numéro</button>
+          </form>
+        </div>
       {% endif %}
     {% endif %}
   </li>
