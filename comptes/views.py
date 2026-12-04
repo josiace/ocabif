@@ -124,6 +124,8 @@ def verification(request):
         "code_en_cours": code_en_cours, "demande_verif": demande_verif,
         "canaux_whatsapp": canaux_whatsapp, "canaux_sms": canaux_sms,
         "message_disponible": CanalVerification.objects.filter(actif=True).exists(),
+        "verif_provisoire_h": settings.VERIF_PROVISOIRE_H,
+        "verif_message_h": settings.VERIF_MESSAGE_VALIDITE_H,
         "meta_title": "Vérifier mon compte",
     })
 
