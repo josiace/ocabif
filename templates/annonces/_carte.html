@@ -5,7 +5,9 @@
       {% with photo=annonce.couverture %}
         {% if photo %}<img src="{{ photo.image.url }}" alt="{{ photo.alt }}" loading="lazy" decoding="async">{% else %}<span class="sans-photo" aria-hidden="true">Pas de photo</span>{% endif %}
       {% endwith %}
-      {% if annonce.est_vendue %}<span class="badge badge-vendu">Vendu</span>{% elif annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}
+      {% if annonce.est_vendue %}<span class="badge badge-vendu">Vendu</span>
+      {% elif annonce.vendeur_en_verification %}<span class="badge badge-warning">Vérification en cours</span>
+      {% elif annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}
     </div>
     <div class="carte-corps">
       <p class="carte-prix">{{ annonce.prix|prix_html }}</p>

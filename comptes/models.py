@@ -78,6 +78,15 @@ class Profil(models.Model):
     utilisateur = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profil")
     telephone = models.CharField(max_length=20, blank=True)
     telephone_verifie = models.BooleanField(default=False)
+    telephone_refuse = models.BooleanField(
+        "téléphone refusé", default=False,
+        help_text="L'équipe a refusé le dernier code : annonces masquées jusqu'à la confirmation d'un numéro corrigé.",
+    )
+    motif_refus_telephone = models.CharField("motif du refus du téléphone", max_length=200, blank=True, default="")
+    publications_sans_carte = models.PositiveSmallIntegerField(
+        "publications sans carte", default=0,
+        help_text="Total cumulé : supprimer ou vendre une annonce ne redonne pas de place.",
+    )
     faculte = models.CharField("faculté / établissement", max_length=20, choices=FACULTES, blank=True)
     statut_verification = models.CharField(max_length=12, choices=STATUTS, default=INCOMPLET, db_index=True)
     type_verification = models.CharField(max_length=20, default="etudiant")
@@ -109,8 +118,88 @@ class Profil(models.Model):
 
     @property
     def peut_agir(self):
-        """Publier, contacter, noter : compte vérifié et non suspendu."""
-        return self.est_verifie and not self.suspendu
+        """Publier, contacter, noter : téléphone confirmé (ou vérification complète) et non suspendu."""
+        return (self.telephone_verifie or self.est_verifie) and not self.suspendu
+
+    # --- vérification provisoire (téléphone pas encore confirmé) ---
+    @property
+    def en_verification_provisoire(self):
+        """Pendant 24 h après l'inscription : téléphone non confirmé, non refusé, non suspendu."""
+        return (
+            not self.telephone_verifie
+            and not self.telephone_refuse
+            and not self.suspendu
+            and timezone.now() < self.date_inscription + timedelta(hours=settings.VERIF_PROVISOIRE_H)
+        )
+
+    @property
+    def verif_provisoire_expiree(self):
+        """24 h sans confirmation du téléphone : les annonces sont masquées."""
+        return (
+            not self.telephone_verifie
+            and not self.telephone_refuse
+            and not self.suspendu
+            and timezone.now() >= self.date_inscription + timedelta(hours=settings.VERIF_PROVISOIRE_H)
+        )
+
+    @property
+    def carte_envoyee(self):
+        """Carte envoyée, en attente ou validée."""
+        return self.statut_verification in (self.EN_ATTENTE, self.VERIFIE)
+
+    # --- droits détaillés ---
+    @property
+    def peut_publier(self):
+        if self.suspendu or self.telephone_refuse:
+            return False
+        if not self.telephone_verifie and not self.en_verification_provisoire:
+            return False
+        if self.statut_verification == self.REFUSE:
+            return False  # carte refusée : annonces masquées jusqu'au renvoi
+        return self.carte_envoyee or self.publications_sans_carte < settings.PUB_SANS_CARTE_MAX
+
+    @property
+    def peut_ecrire(self):
+        """Répondre dans une conversation existante."""
+        return not self.suspendu and (self.telephone_verifie or self.en_verification_provisoire)
+
+    @property
+    def peut_demarrer(self):
+        """Démarrer une conversation : téléphone confirmé (la carte n'est pas exigée)."""
+        return not self.suspendu and self.telephone_verifie
+
+    @property
+    def peut_noter(self):
+        """Noter une vente : téléphone confirmé."""
+        return not self.suspendu and self.telephone_verifie
+
+    def noter_publication(self):
+        """À appeler après chaque mise en ligne : compte les publications sans carte (total cumulé)."""
+        if self.statut_verification == self.INCOMPLET:
+            type(self).objects.filter(pk=self.pk).update(
+                publications_sans_carte=models.F("publications_sans_carte") + 1
+            )
+            self.refresh_from_db(fields=["publications_sans_carte"])
+
+    # --- visibilité publique des annonces ---
+    @property
+    def annonces_masquees(self):
+        if self.suspendu:
+            return True
+        if not self.telephone_verifie:
+            return self.telephone_refuse or self.verif_provisoire_expiree
+        return self.statut_verification == self.REFUSE
+
+    @classmethod
+    def q_annonces_masquees(cls):
+        """Filtre Q des profils dont les annonces doivent être masquées (à appliquer aux requêtes, sans cron)."""
+        echeance = timezone.now() - timedelta(hours=settings.VERIF_PROVISOIRE_H)
+        return (
+            Q(suspendu=True)
+            | Q(telephone_refuse=True)
+            | Q(telephone_verifie=False, date_inscription__lt=echeance)
+            | Q(telephone_verifie=True, statut_verification=cls.REFUSE)
+        )
 
     # --- affichage public (protège l'identité complète) ---
     @property
@@ -134,7 +223,7 @@ def creer_profil(sender, instance, created, **kwargs):
 
 
 class CodeVerification(models.Model):
-    """Code à 6 chiffres ; empreinte pour vérifier, chiffrement temporaire pour l’équipe."""
+    """Code à 6 chiffres ; empreinte pour vérifier, chiffrement temporaire pour l'équipe."""
 
     utilisateur = models.ForeignKey(User, on_delete=models.CASCADE, related_name="codes_verification")
     code_hash = models.CharField(max_length=64)
@@ -322,7 +411,15 @@ class DemandeVerification(models.Model):
         self.statut, self.traite_le, self.traite_par = self.CONFIRMEE, timezone.now(), par
         self.save(update_fields=["statut", "traite_le", "traite_par"])
         profil.telephone_verifie = True
-        profil.save(update_fields=["telephone_verifie"])
+        profil.telephone_refuse = False
+        profil.motif_refus_telephone = ""
+        profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone"])
+        # Toute confirmation clôture les autres demandes et codes en attente du membre :
+        # plus rien à traiter pour l'équipe, aucun risque de refus sur un profil confirmé.
+        DemandeVerification.objects.filter(utilisateur=self.utilisateur, statut=self.EN_ATTENTE).exclude(pk=self.pk).update(
+            statut=self.REFUSEE, traite_le=timezone.now(), traite_par=par
+        )
+        CodeVerification.objects.filter(utilisateur=self.utilisateur, utilise=False).update(utilise=True, code_chiffre="")
         return True
 
     def refuser(self, par):

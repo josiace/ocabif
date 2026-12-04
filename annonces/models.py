@@ -41,7 +41,13 @@ class Categorie(models.Model):
 
 class AnnonceQuerySet(models.QuerySet):
     def publiees(self):
-        return self.filter(statut=Annonce.PUBLIEE)
+        """Annonces en ligne et visibles : celles des comptes au téléphone non confirmé au-delà du délai,
+        au téléphone refusé, à la carte refusée ou suspendus sont masquées (filtre en requête, sans cron)."""
+        from comptes.models import Profil
+
+        return self.filter(statut=self.model.PUBLIEE).exclude(
+            vendeur__profil__in=Profil.objects.filter(Profil.q_annonces_masquees())
+        )
 
     def publiques(self):
         """Annonces consultables par tous (en ligne ou vendues)."""
@@ -110,6 +116,11 @@ class Annonce(models.Model):
     @property
     def est_vendue(self):
         return self.statut == self.VENDUE
+
+    @property
+    def vendeur_en_verification(self):
+        """Vendeur au téléphone pas encore confirmé : mention « Vérification en cours », noindex, hors sitemap."""
+        return not self.vendeur.profil.telephone_verifie
 
     def publier(self):
         self.statut = self.PUBLIEE

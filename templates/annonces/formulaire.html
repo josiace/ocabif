@@ -4,8 +4,16 @@
 
 {% if user.profil.suspendu %}
   <p class="alerte alerte-error">Votre compte est suspendu : vous pouvez enregistrer des brouillons mais pas publier.</p>
-{% elif not user.profil.est_verifie %}
-  <p class="alerte alerte-info">Votre compte n'est pas encore vérifié : vous pouvez préparer votre annonce en <strong>brouillon</strong>. Elle sera publiable dès la validation. <a href="{% url 'comptes:verification' %}">Vérifier mon compte</a></p>
+{% elif not user.profil.peut_publier %}
+  {% if user.profil.telephone_refuse %}
+    <p class="alerte alerte-error">Votre code de vérification a été refusé : corrigez votre numéro puis redemandez un code pour publier. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Corriger mon numéro</a></p>
+  {% elif user.profil.verif_provisoire_expiree %}
+    <p class="alerte alerte-warning">Le délai de 48 h après l'inscription est écoulé : confirmez votre téléphone pour publier. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Vérifier mon compte</a></p>
+  {% elif user.profil.statut_verification == 'refuse' %}
+    <p class="alerte alerte-error">Votre carte d'étudiant a été refusée : envoyez une nouvelle photo pour publier de nouveau.</p>
+  {% else %}
+    <p class="alerte alerte-info">Vous avez déjà publié 2 annonces sans carte : envoyez votre carte d'étudiant (même en attente de validation) pour publier à nouveau. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Envoyer ma carte</a></p>
+  {% endif %}
 {% endif %}
 
 <form class="formulaire" method="post" enctype="multipart/form-data" data-max-photos="{{ MAX_PHOTOS }}">

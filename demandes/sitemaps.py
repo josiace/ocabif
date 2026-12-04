@@ -8,7 +8,12 @@ class DemandesSitemap(_Base):
     priority = 0.6
 
     def items(self):
-        return Demande.objects.actives().order_by("-date_modification")
+        # Hors sitemap : recherches des auteurs au téléphone pas encore confirmé (vérification en cours).
+        return (
+            Demande.objects.visibles()
+            .exclude(auteur__profil__telephone_verifie=False)
+            .order_by("-date_modification")
+        )
 
     def lastmod(self, obj):
         return obj.date_modification

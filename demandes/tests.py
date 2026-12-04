@@ -66,8 +66,18 @@ class PublicationTests(TestCase):
         self.assertGreater(d.expire_le, timezone.now() + timedelta(days=50))
         self.assertContains(self.client.get(reverse("demandes:publiee", args=[d.pk])), "wa.me")
 
-    def test_membre_non_verifie_redirige(self):
+    def test_membre_provisoire_peut_publier_une_recherche(self):
         self.client.force_login(creer_membre(verifie=False))
+        r = self.client.post(reverse("demandes:creer"), {**self.donnees, "categorie": self.cat.pk})
+        d = Demande.objects.get()
+        self.assertRedirects(r, reverse("demandes:publiee", args=[d.pk]))
+
+    def test_delai_provisoire_expire_redirige(self):
+        from django.utils import timezone
+        from comptes.models import Profil
+        u = creer_membre(verifie=False)
+        Profil.objects.filter(pk=u.profil.pk).update(date_inscription=timezone.now() - timedelta(hours=49))
+        self.client.force_login(u)
         r = self.client.post(reverse("demandes:creer"), {**self.donnees, "categorie": self.cat.pk})
         self.assertRedirects(r, reverse("comptes:verification"))
         self.assertEqual(Demande.objects.count(), 0)

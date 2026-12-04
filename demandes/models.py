@@ -15,6 +15,12 @@ class DemandeQuerySet(models.QuerySet):
     def complet(self):
         return self.select_related("auteur__profil", "categorie")
 
+    def visibles(self):
+        """Recherches visibles : actives et auteurs non masqués (délai dépassé, code refusé, carte refusée, suspension)."""
+        from comptes.models import Profil
+
+        return self.actives().exclude(auteur__profil__in=Profil.objects.filter(Profil.q_annonces_masquees()))
+
 
 class Demande(models.Model):
     """Annonce « Je cherche » : un membre décrit ce qu'il veut acheter, les vendeurs lui proposent leurs objets."""
@@ -88,6 +94,11 @@ class Demande(models.Model):
         self.save(update_fields=["statut", "date_trouvee", "date_modification", "slug"])
 
     @property
+    def auteur_en_verification(self):
+        """Auteur au téléphone pas encore confirmé : mention « Vérification en cours », noindex, hors sitemap."""
+        return not self.auteur.profil.telephone_verifie
+
+    @property
     def description_courte(self):
         texte = " ".join(self.description.split())
         return texte if len(texte) <= 155 else texte[:152].rstrip() + "…"
@@ -123,7 +134,7 @@ def demandes_pour_annonce(annonce, limite=3):
     """Recherches en cours qui pourraient correspondre à une annonce : même catégorie, classées par mots communs."""
     mots = {m for m in slugify(annonce.titre).split("-") if len(m) > 3}
     candidates = (
-        Demande.objects.actives().complet().filter(categorie=annonce.categorie)
+        Demande.objects.visibles().complet().filter(categorie=annonce.categorie)
         .exclude(auteur=annonce.vendeur).exclude(propositions__annonce=annonce)
     )[:30]
 

@@ -49,10 +49,10 @@
       <div class="actions"><a class="btn btn-accent" href="{% url 'comptes:connexion' %}?next={{ request.path|urlencode }}">Se connecter</a>
       <a class="btn btn-secondaire" href="{% url 'comptes:inscription' %}">Créer un compte</a></div>
     </div>
-  {% elif not user.profil.peut_agir %}
+  {% elif not user.profil.peut_demarrer %}
     <div class="contact" id="contact">
       {% if user.profil.suspendu %}<p>Votre compte est suspendu : vous ne pouvez pas proposer d'objet.</p>
-      {% else %}<p><strong>Un dernier pas avant de proposer votre objet</strong><br>Vérifiez votre téléphone et votre carte d'étudiant.</p>
+      {% else %}<p><strong>Un dernier pas avant de proposer votre objet</strong><br>Confirmez votre numéro de téléphone.</p>
       <a class="btn btn-accent" href="{% url 'comptes:verification' %}">Vérifier mon compte</a>{% endif %}
     </div>
   {% elif annonces_possibles %}

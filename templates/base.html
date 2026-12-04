@@ -63,18 +63,13 @@
     </div>
   </header>
 
-  {% if user.is_authenticated and not user.profil.peut_agir and not user.profil.suspendu and request.resolver_match.url_name != 'verification' %}
+  {% if user.is_authenticated and not user.profil.telephone_verifie and not user.profil.suspendu and request.resolver_match.url_name != 'verification' %}
   <div class="bandeau-verif" role="status">
     <div class="conteneur">
       {% icone "shield-check" %}
-      {% if user.profil.telephone_verifie and user.profil.statut_verification == 'en_attente' %}
-        <span><strong>Votre carte est en cours de contrôle.</strong> Réponse sous 24 h en général. Vous pouvez préparer vos annonces en brouillon.</span>
-        <span class="progression" aria-label="2 étapes sur 2 envoyées"><i class="fait"></i><i class="fait"></i></span>
-      {% else %}
-        <span><strong>Vérifiez votre compte</strong> pour publier et écrire aux vendeurs.</span>
-        <span class="progression" aria-hidden="true"><i class="{% if user.profil.telephone_verifie %}fait{% endif %}"></i><i class="{% if user.profil.statut_verification == 'en_attente' or user.profil.statut_verification == 'verifie' %}fait{% endif %}"></i></span>
-        <a href="{% url 'comptes:verification' %}">Continuer</a>
-      {% endif %}
+      <span><strong>Confirmez votre téléphone</strong> pour garder l'accès complet : publier, démarrer une discussion, noter.</span>
+      <span class="progression" aria-hidden="true"><i></i><i class="{% if user.profil.statut_verification == 'en_attente' or user.profil.statut_verification == 'verifie' %}fait{% endif %}"></i></span>
+      <a href="{% url 'comptes:verification' %}">Continuer</a>
     </div>
   </div>
   {% endif %}
@@ -110,7 +105,7 @@
       <a class="onglet {% if vue|slice:':10' == 'messagerie' %}actif{% endif %}" href="{% url 'messagerie:liste' %}">{% icone "message-circle" %}<span>Messages</span>{% if nb_non_lus %}<span class="pastille">{{ nb_non_lus }}</span>{% endif %}</a>
       <a class="onglet {% if vue|slice:':7' == 'comptes' or vue == 'annonces:mes_annonces' %}actif{% endif %}" href="{% url 'comptes:mon_compte' %}">{% icone "circle-user" %}<span>Compte</span></a>
     {% else %}
-      <a class="onglet" href="{% url 'comptes:connexion' %}">{% icone "message-circle" %}<span>Messages</span></a>
+      <a class="onglet" href="{% url 'messagerie:liste' %}">{% icone "message-circle" %}<span>Messages</span></a>
       <a class="onglet {% if vue == 'comptes:connexion' or vue == 'comptes:inscription' %}actif{% endif %}" href="{% url 'comptes:connexion' %}">{% icone "circle-user" %}<span>Connexion</span></a>
     {% endif %}
   </nav>

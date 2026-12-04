@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 from annonces.apercu import apercu_texte
 from annonces.models import Annonce, Categorie
 from annonces.views import _fil_ariane, _jsonld, _url_absolue
-from comptes.decorators import verifie_requis
+from comptes.decorators import membre_actif_requis, telephone_requis
 from messagerie.models import Conversation
 from messagerie.views import _envoyer, _trop_de_messages
 from avis.services import stats_utilisateur
@@ -30,7 +30,7 @@ def _est_proprietaire(request, demande):
 def liste(request):
     form = RechercheDemandeForm(request.GET)
     d = form.cleaned_data if form.is_valid() else {}
-    qs = Demande.objects.actives().complet()
+    qs = Demande.objects.visibles().complet()
     categorie = None
     if d.get("categorie"):
         categorie = Categorie.objects.filter(slug=d["categorie"]).first()
@@ -57,6 +57,8 @@ def detail(request, slug, pk):
     proprietaire = _est_proprietaire(request, demande)
     if demande.statut == Demande.SUSPENDUE and not (proprietaire or request.user.is_staff):
         raise Http404
+    if demande.auteur.profil.annonces_masquees and not (proprietaire or request.user.is_staff):
+        raise Http404  # délai dépassé, code refusé, carte refusée ou compte suspendu
     if slug != demande.slug:
         return redirect(demande.get_absolute_url(), permanent=True)
     if demande.est_active and not proprietaire:
@@ -64,11 +66,11 @@ def detail(request, slug, pk):
 
     annonces_possibles, deja_proposees = [], set()
     peut_proposer = (
-        request.user.is_authenticated and not proprietaire and demande.est_active and request.user.profil.peut_agir
+        request.user.is_authenticated and not proprietaire and demande.est_active and request.user.profil.peut_demarrer
     )
     if peut_proposer:
         deja_proposees = set(demande.propositions.filter(annonce__vendeur=request.user).values_list("annonce_id", flat=True))
-        annonces_possibles = list(request.user.annonces.filter(statut=Annonce.PUBLIEE).exclude(pk__in=deja_proposees))
+        annonces_possibles = list(Annonce.objects.publiees().filter(vendeur=request.user).exclude(pk__in=deja_proposees))
 
     moyenne, nb_avis = stats_utilisateur(demande.auteur)
     canonical = _url_absolue(demande.get_absolute_url())
@@ -81,7 +83,9 @@ def detail(request, slug, pk):
         "meta_title": f"Je cherche : {demande.titre}{budget} | {demande.ville} | Ocabif",
         "meta_description": demande.description_courte, "canonical": canonical,
         "og_image": _url_absolue(f"/je-cherche/{demande.pk}/apercu.jpg"),
-        "robots": "index,follow" if demande.est_active else "noindex,follow",
+        "robots": (
+            "index,follow" if demande.est_active and not demande.auteur_en_verification else "noindex,follow"
+        ),
         "jsonld": _jsonld(_fil_ariane(("Accueil", "/"), ("Je cherche", "/je-cherche/"), (demande.titre, demande.get_absolute_url()))),
     })
 
@@ -90,7 +94,7 @@ def detail(request, slug, pk):
 def apercu(request, pk):
     """Image de partage 1200×630 (WhatsApp, Facebook) : « Je cherche … » + budget."""
     demande = get_object_or_404(Demande.objects.complet(), pk=pk)
-    if demande.statut == Demande.SUSPENDUE:
+    if demande.statut == Demande.SUSPENDUE or (demande.auteur.profil.annonces_masquees and not request.user.is_staff):
         raise Http404
     image = apercu_texte("JE CHERCHE", demande.titre, demande.budget_txt and f"Budget : {demande.budget_txt}", f"{demande.ville} · Ocabif")
     return HttpResponse(image, content_type="image/jpeg")
@@ -104,7 +108,7 @@ def mes_demandes(request):
     return render(request, "demandes/mes_demandes.html", {"demandes": demandes, "meta_title": "Mes recherches"})
 
 
-@verifie_requis
+@membre_actif_requis
 def creer(request):
     actives = request.user.demandes.actives().count()
     if actives >= settings.DEMANDES_ACTIVES_MAX:
@@ -120,7 +124,7 @@ def creer(request):
     return render(request, "demandes/formulaire.html", {"form": form, "meta_title": "Publier une recherche"})
 
 
-@verifie_requis
+@membre_actif_requis
 def modifier(request, pk):
     demande = get_object_or_404(Demande, pk=pk, auteur=request.user)
     if demande.statut == Demande.SUSPENDUE:
@@ -150,7 +154,7 @@ def trouvee(request, pk):
     return redirect("demandes:mes_demandes")
 
 
-@verifie_requis
+@membre_actif_requis
 @require_POST
 def relancer(request, pk):
     demande = get_object_or_404(Demande, pk=pk, auteur=request.user)
@@ -175,7 +179,7 @@ def supprimer(request, pk):
 
 # ---------- répondre à une recherche ----------
 
-@verifie_requis
+@telephone_requis
 @require_POST
 def proposer(request, pk):
     """Un vendeur propose une de ses annonces : ouvre (ou réutilise) la discussion avec l'auteur de la recherche."""
@@ -184,11 +188,12 @@ def proposer(request, pk):
     if demande.auteur_id == request.user.pk:
         messages.info(request, "C'est votre propre recherche.")
         return redirect(retour)
-    if not demande.est_active or demande.auteur.profil.suspendu:
+    if not demande.est_active or demande.auteur.profil.annonces_masquees:
+        # Recherche expirée, suspendue, ou auteur masqué (délai dépassé, code refusé, carte refusée, suspension).
         messages.info(request, "Cette recherche n'est plus d'actualité.")
         return redirect(retour)
     annonce_id = request.POST.get("annonce", "")
-    annonce = Annonce.objects.filter(pk=annonce_id, vendeur=request.user, statut=Annonce.PUBLIEE).first() if annonce_id.isdigit() else None
+    annonce = Annonce.objects.publiees().filter(pk=annonce_id, vendeur=request.user).first() if annonce_id.isdigit() else None
     if annonce is None:
         messages.warning(request, "Choisissez une de vos annonces en ligne à proposer.")
         return redirect(retour)

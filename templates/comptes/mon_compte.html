@@ -5,15 +5,15 @@
 
 {% if profil.suspendu %}
 <p class="alerte alerte-error"><strong>Compte suspendu.</strong> {{ profil.motif_suspension }} — vous pouvez consulter le site mais pas publier, contacter ou noter. Écrivez-nous à <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a> pour contester.</p>
-{% elif not profil.est_verifie %}
-<p class="alerte alerte-info">Votre compte n'est pas encore vérifié. <a href="{% url 'comptes:verification' %}">Continuer la vérification</a></p>
+{% elif not profil.telephone_verifie %}
+<p class="alerte alerte-info">Votre téléphone n'est pas encore confirmé. <a href="{% url 'comptes:verification' %}">Continuer la vérification</a></p>
 {% endif %}
 
 <section class="tuiles">
   <a class="tuile" href="{% url 'annonces:mes_annonces' %}"><strong>{{ nb_annonces }}</strong><span>annonce{{ nb_annonces|pluralize }}</span></a>
   <a class="tuile" href="{% url 'messagerie:liste' %}"><strong>{{ nb_non_lus }}</strong><span>message{{ nb_non_lus|pluralize }} non lu{{ nb_non_lus|pluralize }}</span></a>
   <div class="tuile"><strong>{% if nb_avis %}{{ moyenne|note_fr }}{% else %}—{% endif %}</strong><span>{{ nb_avis }} avis</span></div>
-  <div class="tuile"><strong>{% if profil.est_verifie %}✔{% else %}…{% endif %}</strong><span>{{ profil.get_statut_verification_display }}</span></div>
+  <div class="tuile"><strong>{% if profil.telephone_verifie %}✔{% else %}…{% endif %}</strong><span>{% if profil.telephone_verifie %}Téléphone confirmé{% else %}Téléphone à confirmer{% endif %}</span></div>
 </section>
 
 {% if a_noter %}

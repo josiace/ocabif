@@ -84,6 +84,24 @@ class CodeForm(forms.Form):
     )
 
 
+class TelephoneForm(forms.Form):
+    """Correction du numéro quand le téléphone n'est pas encore confirmé (par exemple après un refus de code)."""
+
+    telephone = forms.CharField(
+        label="Nouveau numéro", widget=forms.TextInput(attrs={**CLASSE, "inputmode": "tel", "placeholder": "70 12 34 56"}),
+    )
+
+    def clean_telephone(self):
+        numero = normaliser_telephone(self.cleaned_data["telephone"])
+        if Profil.objects.filter(telephone=numero).exclude(utilisateur=self.utilisateur).exists():
+            raise ValidationError("Ce numéro est déjà utilisé par un autre compte.")
+        return numero
+
+    def __init__(self, *args, utilisateur=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.utilisateur = utilisateur
+
+
 class CarteForm(forms.Form):
     carte = forms.ImageField(label="Photo de votre carte d'étudiant (recto)")
 

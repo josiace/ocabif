@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
-from comptes.decorators import verifie_requis
+from comptes.decorators import telephone_requis
 
 from . import services
 from .models import Vente
@@ -18,7 +18,7 @@ class AvisForm(forms.Form):
     )
 
 
-@verifie_requis
+@telephone_requis
 def noter(request, vente_pk):
     vente = get_object_or_404(Vente.objects.select_related("annonce", "vendeur__profil", "acheteur__profil"), pk=vente_pk)
     if not services.peut_noter(vente, request.user):
