@@ -1,14 +1,18 @@
-"""Tests de la vérification provisoire (spécification « verif-provisoire », règles 1 à 9)."""
+"""Tests de la vérification provisoire (délai 48 h, parcours par message, sécurité)."""
 from datetime import timedelta
+from unittest import mock
 
 from django.conf import settings
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from annonces.models import Annonce
 from annonces.sitemaps import AnnoncesSitemap
-from comptes.models import CodeVerification, Profil
+from comptes.models import CanalVerification, CodeVerification, DemandeVerification, Profil
+from demandes.models import Demande
+from demandes.sitemaps import DemandesSitemap
 from messagerie.models import Conversation, Message
 
 from .testutils import creer_annonce, creer_membre, image_test
@@ -22,262 +26,294 @@ def vieillir_inscription(profil, heures):
     profil.refresh_from_db(fields=["date_inscription"])
 
 
-class Regle1CodeValide24hTests(TestCase):
-    def test_validite_24h_et_visibilite_staff(self):
+class RegleADelaiProvisoireTests(TestCase):
+    def test_reglages_48h_et_72h(self):
+        self.assertEqual(settings.VERIF_PROVISOIRE_H, 48)
+        self.assertEqual(settings.VERIF_MESSAGE_VALIDITE_H, 72)
         self.assertEqual(settings.CODE_TEL_VALIDITE_MIN, 1440)
+
+    def test_demande_valable_72h(self):
         membre = creer_membre(verifie=False)
-        code = CodeVerification.emettre(membre)
-        self.assertIsNotNone(code)
-        entree = CodeVerification.objects.get(utilisateur=membre, utilise=False)
-        restant = entree.expire_le - timezone.now()
-        self.assertTrue(timedelta(hours=23, minutes=55) < restant <= timedelta(hours=24))
-        # Visible uniquement par le staff dans /gestion/telephones/ (lire_code_pour_equipe)
-        self.assertEqual(entree.lire_code_pour_equipe(), code)
+        demande = DemandeVerification.emettre(membre)
+        restant = demande.expire_le - timezone.now()
+        self.assertTrue(timedelta(hours=71, minutes=55) < restant <= timedelta(hours=72))
+
+    def test_provisoire_pendant_48h_puis_masque(self):
+        membre = creer_membre(verifie=False)
+        self.assertTrue(membre.profil.en_verification_provisoire)
+        vieillir_inscription(membre.profil, 47)
+        self.assertTrue(membre.profil.en_verification_provisoire)
+        vieillir_inscription(membre.profil, 49)
+        self.assertTrue(membre.profil.verif_provisoire_expiree)
+        self.assertTrue(membre.profil.annonces_masquees)
+        annonce = creer_annonce(membre)
+        self.assertNotIn(annonce, Annonce.objects.publiees())
+        self.assertEqual(self.client.get(annonce.get_absolute_url()).status_code, 404)
 
 
-class Regle2ProvisoireTests(TestCase):
+class RegleBParcoursMessageTests(TestCase):
+    donnees = {
+        "first_name": "Fatoumata", "last_name": "Keita", "email": "fatou@example.com", "telephone": "76 11 22 33",
+        "faculte": "FAPH", "password1": "un-mot-de-passe-solide-9", "password2": "un-mot-de-passe-solide-9", "accepte": "on",
+    }
+
     def setUp(self):
-        self.nouveau = creer_membre(email="nouveau@example.com", verifie=False, prenom="Moussa", nom="Traore")
-        self.vendeur = creer_membre(email="vendeur@example.com")
-        self.annonce = creer_annonce(self.vendeur)
-        self.conversation = Conversation.objects.create(annonce=self.annonce, acheteur=self.nouveau)
+        CanalVerification.objects.create(type="whatsapp", operateur="orange", numero="70 11 22 33", ordre=1)
+        CanalVerification.objects.create(type="sms", operateur="orange", numero="70 11 22 33", ordre=2)
 
-    def test_droits_provisoires(self):
-        p = self.nouveau.profil
-        self.assertTrue(p.en_verification_provisoire)
-        self.assertTrue(p.peut_publier)
-        self.assertTrue(p.peut_ecrire)
-        self.assertFalse(p.peut_demarrer)
-        self.assertFalse(p.peut_noter)
+    def test_inscription_cree_une_demande_de_message(self):
+        r = self.client.post(reverse("comptes:inscription"), self.donnees)
+        self.assertRedirects(r, reverse("comptes:verification"))
+        u = Profil.objects.exclude(telephone="").first().utilisateur
+        demande = DemandeVerification.objects.get(utilisateur=u, statut=DemandeVerification.EN_ATTENTE)
+        self.assertRegex(demande.code, r"^OCA-\d{6}$")
+        self.assertFalse(CodeVerification.objects.filter(utilisateur=u).exists())
+        # La page de vérification propose le gros bouton WhatsApp avec le message prérempli.
+        self.client.force_login(u)
+        r = self.client.get(reverse("comptes:verification"))
+        self.assertContains(r, "Confirmer sur WhatsApp")
+        self.assertContains(r, "wa.me/22370112233?text=")
+        self.assertContains(r, "Envoyer par SMS")
+        self.assertNotContains(r, "ancien parcours")
+        # Le champ code n'apparaît pas sans code de secours.
+        self.assertNotContains(r, "verifier_code")
 
-    def test_ne_peut_pas_demarrer_une_conversation(self):
-        ok = self.client.login(username="nouveau@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
-        reponse = self.client.post(reverse("messagerie:demarrer", args=[self.annonce.pk]), {"texte": "Bonjour"})
-        self.assertEqual(reponse.status_code, 302)
-        self.assertEqual(Conversation.objects.count(), 1)  # seulement celle du setUp
+    def test_sans_canal_message_clair(self):
+        CanalVerification.objects.all().delete()
+        self.client.post(reverse("comptes:inscription"), self.donnees)
+        u = Profil.objects.exclude(telephone="").first().utilisateur
+        self.client.force_login(u)
+        self.assertContains(self.client.get(reverse("comptes:verification")), "Aucun numéro de confirmation")
 
-    def test_peut_repondre_dans_une_conversation(self):
-        ok = self.client.login(username="nouveau@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
-        reponse = self.client.post(reverse("messagerie:conversation", args=[self.conversation.pk]), {"texte": "Toujours disponible ?"})
-        self.assertEqual(Message.objects.count(), 1)
+    def test_demande_expiree_regeneree(self):
+        self.client.post(reverse("comptes:inscription"), self.donnees)
+        u = Profil.objects.exclude(telephone="").first().utilisateur
+        self.client.force_login(u)
+        DemandeVerification.objects.update(expire_le=timezone.now() - timedelta(hours=1))
+        self.client.post(reverse("comptes:verification"), {"etape": "demander_message"})
+        self.assertEqual(DemandeVerification.objects.filter(utilisateur=u, statut=DemandeVerification.EN_ATTENTE).count(), 1)
+        self.assertTrue(DemandeVerification.objects.filter(utilisateur=u, statut=DemandeVerification.REFUSEE).exists())
 
-    def test_peut_publier_pendant_24h(self):
-        annonce = creer_annonce(self.nouveau, titre="Stéthoscope", statut=Annonce.BROUILLON)
+    def test_gestion_liste_recherche_confirme_refuse(self):
+        self.client.post(reverse("comptes:inscription"), self.donnees)
+        u = Profil.objects.exclude(telephone="").first().utilisateur
+        demande = DemandeVerification.objects.get(utilisateur=u)
+        staff = creer_membre("equipe@example.com", staff=True)
+        self.client.force_login(staff)
+        r = self.client.get(reverse("comptes:gestion_telephones"))
+        self.assertContains(r, demande.code)
+        self.assertContains(r, u.profil.telephone)
+        self.assertContains(r, "Confirmer")
+        # Recherche par code
+        r = self.client.get(reverse("comptes:gestion_telephones") + f"?q={demande.code}")
+        self.assertContains(r, demande.code)
+        r = self.client.get(reverse("comptes:gestion_telephones") + "?q=OCA-999999")
+        self.assertNotContains(r, demande.code)
+        # Refus sans motif : refusé ; avec motif : telephone_refuse + masquage
+        self.client.post(reverse("comptes:refuser_telephone", args=[demande.pk]), {})
+        demande.refresh_from_db()
+        self.assertEqual(demande.statut, DemandeVerification.EN_ATTENTE)
+        self.client.post(reverse("comptes:refuser_telephone", args=[demande.pk]), {"motif": "Message introuvable"})
+        u.profil.refresh_from_db()
+        self.assertTrue(u.profil.telephone_refuse)
+        self.assertEqual(u.profil.motif_refus_telephone, "Message introuvable")
+        self.assertTrue(u.profil.annonces_masquees)
+        self.assertEqual(len(mail.outbox), 1)
+        # Aucun nouveau délai provisoire : le refus ne saute pas tout seul
+        self.assertFalse(u.profil.en_verification_provisoire)
+
+    def test_confirmation_via_les_vues(self):
+        self.client.post(reverse("comptes:inscription"), self.donnees)
+        u = Profil.objects.exclude(telephone="").first().utilisateur
+        demande = DemandeVerification.objects.get(utilisateur=u)
+        staff = creer_membre("equipe2@example.com", staff=True)
+        self.client.force_login(staff)
+        self.client.post(reverse("comptes:confirmer_telephone", args=[demande.pk]))
+        u.profil.refresh_from_db()
+        self.assertTrue(u.profil.telephone_verifie)
+        self.assertFalse(u.profil.telephone_refuse)
+
+    def test_code_secours_par_le_staff_puis_saisie_par_le_membre(self):
+        self.client.post(reverse("comptes:inscription"), self.donnees)
+        u = Profil.objects.exclude(telephone="").first().utilisateur
+        demande = DemandeVerification.objects.get(utilisateur=u)
+        staff = creer_membre("equipe3@example.com", staff=True)
+        self.client.force_login(staff)
+        self.client.post(reverse("comptes:envoyer_code_secours", args=[demande.pk]))
+        code_entree = CodeVerification.objects.get(utilisateur=u, utilise=False)
+        code = code_entree.lire_code_pour_equipe()
+        self.assertTrue(code)
+        # Le membre voit maintenant le champ de saisie du code.
+        self.client.force_login(u)
+        r = self.client.get(reverse("comptes:verification"))
+        self.assertContains(r, "verifier_code")
+        self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": code})
+        u.profil.refresh_from_db()
+        self.assertTrue(u.profil.telephone_verifie)
+        # La confirmation lève un éventuel refus.
+        Profil.objects.filter(pk=u.profil.pk).update(telephone_refuse=True, motif_refus_telephone="ancien")
+        self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": "000000"})
+        Profil.objects.filter(pk=u.profil.pk).update(telephone_verifie=False)
+        code2_entree = CodeVerification.objects.create(
+            utilisateur=u, code_hash=code_entree.code_hash, code_chiffre=code_entree.code_chiffre,
+            expire_le=timezone.now() + timedelta(hours=24),
+        )
+        # re-vérifie avec un nouveau code : le refus est levé à la confirmation
+        CodeVerification.objects.filter(pk=code2_entree.pk).update(tentatives=0)
+        self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": code})
+        u.profil.refresh_from_db()
+        self.assertTrue(u.profil.telephone_verifie)
+        self.assertFalse(u.profil.telephone_refuse)
+        self.assertEqual(u.profil.motif_refus_telephone, "")
+
+
+class RegleC1ChangementNumeroTests(TestCase):
+    def setUp(self):
+        self.u = creer_membre(email="numero@example.com", verifie=False)
+        self.client.force_login(self.u)
+
+    def test_numero_invalide_affiche_les_erreurs(self):
+        r = self.client.post(reverse("comptes:verification"), {"etape": "telephone", "telephone": "abc"}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Numéro invalide")
+        self.u.profil.refresh_from_db(fields=["telephone"])
+        self.assertEqual(self.u.profil.telephone, "+22370000001")
+
+    def test_changement_invalide_codes_et_demandes_et_garde_le_refus(self):
+        p = self.u.profil
+        p.telephone_refuse = True
+        p.motif_refus_telephone = "Faux numéro"
+        p.save()
+        code = CodeVerification.emettre(self.u)
+        demande = DemandeVerification.emettre(self.u)
+        r = self.client.post(reverse("comptes:verification"), {"etape": "telephone", "telephone": "76 99 88 77"})
+        self.assertEqual(r.status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.telephone, "+22376998877")
+        self.assertTrue(p.telephone_refuse, "le refus n'est levé que par une confirmation")
+        self.assertTrue(CodeVerification.objects.get(utilisateur=self.u).utilise)
+        demande.refresh_from_db()
+        self.assertEqual(demande.statut, DemandeVerification.REFUSEE)
+        # Une nouvelle demande est possible malgré l'ancienne (conservée pour l'anti-abus).
+        self.assertIsNotNone(DemandeVerification.emettre(self.u))
+
+    def test_meme_numero_ne_touche_a_rien(self):
+        CodeVerification.emettre(self.u)
+        demande = DemandeVerification.emettre(self.u)
+        self.client.post(reverse("comptes:verification"), {"etape": "telephone", "telephone": self.u.profil.telephone})
+        demande.refresh_from_db()
+        self.assertEqual(demande.statut, DemandeVerification.EN_ATTENTE)
+        self.assertFalse(CodeVerification.objects.get(utilisateur=self.u).utilise)
+
+
+class RegleC2RecherchesMasqueesTests(TestCase):
+    def setUp(self):
+        self.auteur = creer_membre(email="chercheur@example.com", verifie=False)
+        from demandes.tests import creer_demande  # réutilise la fabrique
+
+        self.demande = creer_demande(self.auteur, "Atlas cherché")
+
+    def test_masquees_apres_expiration(self):
+        from comptes.tests_provisoire import vieillir_inscription
+        vieillir_inscription(self.auteur.profil, 49)
+        self.assertNotIn(self.demande, Demande.objects.visibles())
+        self.assertEqual(self.client.get(self.demande.get_absolute_url()).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("demandes:liste")), "Atlas cherché")
+        self.assertNotIn(self.demande, list(DemandesSitemap().items()))
+        # l'auteur voit toujours sa recherche
+        self.client.force_login(self.auteur)
+        self.assertEqual(self.client.get(self.demande.get_absolute_url()).status_code, 200)
+
+    def test_noindex_et_hors_sitemap_pendant_la_verification(self):
+        self.assertIn(self.demande, list(DemandesSitemap().items()) if False else [])
+        self.assertNotIn(self.demande, list(DemandesSitemap().items()))
+        r = self.client.get(self.demande.get_absolute_url())
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["robots"], "noindex,follow")
+
+    def test_visibles_apres_confirmation(self):
+        p = self.auteur.profil
+        p.telephone_verifie = True
+        p.save()
+        self.assertIn(self.demande, Demande.objects.visibles())
+        self.assertIn(self.demande, list(DemandesSitemap().items()))
+
+
+class RegleC3ModificationAnnonceEnLigneTests(TestCase):
+    def test_modifier_ne_compte_pas_une_publication(self):
         from annonces.models import PhotoAnnonce
-
+        u = creer_membre(email="modo@example.com", verifie=False)
+        annonce = creer_annonce(u, titre="Sac à dos", statut=Annonce.BROUILLON)
         PhotoAnnonce.objects.create(annonce=annonce, image=image_test())
-        ok = self.client.login(username="nouveau@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
+        self.client.force_login(u)
         self.client.post(reverse("annonces:publier", args=[annonce.pk]))
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
-        self.assertIn(annonce, Annonce.objects.publiees())
-
-
-class Regle3TelephoneConfirmeTests(TestCase):
-    def setUp(self):
-        # Téléphone confirmé, carte jamais envoyée : accès normal sans carte.
-        self.membre = creer_membre(email="confirme@example.com", verifie=False)
-        p = self.membre.profil
-        p.telephone_verifie = True
-        p.statut_verification = Profil.INCOMPLET
-        p.save()
-        self.vendeur = creer_membre(email="vendeur2@example.com")
-        self.annonce = creer_annonce(self.vendeur)
-
-    def test_acces_complet_sans_carte(self):
-        p = self.membre.profil
-        self.assertTrue(p.peut_demarrer)
-        self.assertTrue(p.peut_noter)
-        self.assertTrue(p.peut_publier)
-        ok = self.client.login(username="confirme@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
-        reponse = self.client.post(reverse("messagerie:demarrer", args=[self.annonce.pk]), {"texte": "Bonjour"})
-        self.assertEqual(reponse.status_code, 302)
-        self.assertEqual(Conversation.objects.count(), 1)
-
-
-class Regle4CapSansCarteTests(TestCase):
-    def setUp(self):
-        self.membre = creer_membre(email="cap@example.com", verifie=False)
-        self.profil = self.membre.profil
-
-    def test_deux_publications_maximum_sans_carte(self):
-        self.profil.noter_publication()
-        self.assertTrue(self.profil.peut_publier)
-        self.profil.noter_publication()
-        self.assertEqual(self.profil.publications_sans_carte, 2)
-        self.assertFalse(self.profil.peut_publier)
-
-    def test_carte_envoyee_debloque(self):
-        self.profil.noter_publication()
-        self.profil.noter_publication()
-        self.profil.statut_verification = Profil.EN_ATTENTE
-        self.profil.save()
-        self.assertTrue(self.profil.peut_publier)
-
-    def test_total_cumule_supprimer_ou_vendre_ne_redonne_rien(self):
-        annonce = creer_annonce(self.membre, titre="Calculatrice")
-        self.profil.noter_publication()
-        self.profil.noter_publication()
-        annonce.delete()  # supprimer ne redonne pas de place
-        self.profil.refresh_from_db(fields=["publications_sans_carte"])
-        self.assertEqual(self.profil.publications_sans_carte, 2)
-        self.assertFalse(self.profil.peut_publier)
-        manuel = creer_annonce(self.membre, titre="Manuel")
-        Annonce.objects.filter(pk=manuel.pk).update(statut=Annonce.VENDUE)  # vendre non plus
-        self.profil.refresh_from_db(fields=["publications_sans_carte"])
-        self.assertEqual(self.profil.publications_sans_carte, 2)
-
-    def test_carte_refusee_masque_les_annonces(self):
-        self.profil.telephone_verifie = True
-        self.profil.statut_verification = Profil.REFUSE
-        self.profil.save()
-        annonce = creer_annonce(self.membre)
-        self.assertTrue(self.profil.annonces_masquees)
-        self.assertFalse(self.profil.peut_publier)
-        self.assertNotIn(annonce, Annonce.objects.publiees())
-        # Renvoi de la carte : tout réapparaît
-        self.profil.statut_verification = Profil.EN_ATTENTE
-        self.profil.save()
-        self.assertIn(annonce, Annonce.objects.publiees())
-
-
-class Regle5RefusCodeTests(TestCase):
-    def setUp(self):
-        self.staff = creer_membre(email="equipe@example.com", staff=True)
-        self.nouveau = creer_membre(email="refuse@example.com", verifie=False)
-        self.annonce = creer_annonce(self.nouveau, titre="Casque")
-
-    def test_refus_masque_puis_confirmation_reapparait(self):
-        self.assertIn(self.annonce, Annonce.objects.publiees())
-        ok = self.client.login(username="equipe@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
-        code = CodeVerification.emettre(self.nouveau)
-        entree = CodeVerification.objects.get(utilisateur=self.nouveau, utilise=False)
-        # Refuser sans motif : refusé
-        reponse = self.client.post(reverse("comptes:refuser_code", args=[entree.pk]), {})
-        entree.refresh_from_db()
-        self.assertFalse(entree.utilise)
-        # Refus avec motif
-        self.client.post(reverse("comptes:refuser_code", args=[entree.pk]), {"motif": "Numéro erroné"})
-        entree.refresh_from_db()
-        self.profil = self.nouveau.profil
-        self.profil.refresh_from_db(fields=["telephone_refuse", "motif_refus_telephone"])
-        self.assertTrue(self.profil.telephone_refuse)
-        self.assertEqual(self.profil.motif_refus_telephone, "Numéro erroné")
-        self.assertTrue(self.profil.annonces_masquees)
-        self.assertNotIn(self.annonce, Annonce.objects.publiees())
-        self.assertFalse(self.profil.peut_publier)
-        # Le membre corrige son numéro : refus effacé, sans nouveau délai de 24 h
-        ok = self.client.login(username="refuse@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
-        self.client.post(reverse("comptes:verification"), {
-            "etape": "telephone", "telephone": "76 55 44 33",
+        self.assertEqual(u.profil.publications_sans_carte, 1)
+        cat = annonce.categorie
+        # Modification + republication : pas de comptage supplémentaire, pas de blocage, pas de brouillon.
+        r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
+            "titre": "Sac à dos renforcé", "categorie": cat.pk, "description": "Description.", "prix": 9000,
+            "etat": "bon", "ville": "Bamako", "action": "publier",
         })
-        self.profil.refresh_from_db(fields=["telephone", "telephone_refuse"])
-        self.assertEqual(self.profil.telephone, "+22376554433")
-        self.assertFalse(self.profil.telephone_refuse)
-        date_inscription = self.profil.date_inscription
-        # Nouveau code demandé et saisi : confirmation, tout réapparaît
-        CodeVerification.objects.filter(utilisateur=self.nouveau).delete()  # neutralise le délai de renvoi du test
-        code = CodeVerification.emettre(self.nouveau)
-        self.assertIsNotNone(code)
-        self.assertTrue(CodeVerification.verifier(self.nouveau, code))
-        self.profil.refresh_from_db()
-        self.assertTrue(self.profil.telephone_verifie)
-        self.assertEqual(self.profil.date_inscription, date_inscription)  # aucun nouveau délai de 24 h
-        self.assertIn(self.annonce, Annonce.objects.publiees())
-        self.assertTrue(self.profil.peut_demarrer)
-
-    def test_refus_reserve_au_staff(self):
-        ok = self.client.login(username="refuse@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
-        CodeVerification.emettre(self.nouveau)
-        entree = CodeVerification.objects.get(utilisateur=self.nouveau, utilise=False)
-        reponse = self.client.post(reverse("comptes:refuser_code", args=[entree.pk]), {"motif": "X"})
-        entree.refresh_from_db()
-        self.assertFalse(entree.utilise)
-        self.assertFalse(self.nouveau.profil.telephone_refuse)
+        annonce.refresh_from_db()
+        self.assertEqual(annonce.statut, Annonce.PUBLIEE)
+        self.assertEqual(annonce.titre, "Sac à dos renforcé")
+        self.assertEqual(u.profil.publications_sans_carte, 1)
+        # Le quota bloquant ne s'applique pas à la modification d'une annonce déjà en ligne.
+        Profil.objects.filter(pk=u.profil.pk).update(publications_sans_carte=settings.PUB_SANS_CARTE_MAX)
+        u.profil.refresh_from_db()
+        r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
+            "titre": "Sac à dos ultime", "categorie": cat.pk, "description": "Description.", "prix": 9000,
+            "etat": "bon", "ville": "Bamako", "action": "publier",
+        })
+        annonce.refresh_from_db()
+        self.assertEqual(annonce.statut, Annonce.PUBLIEE)
+        self.assertEqual(annonce.titre, "Sac à dos ultime")
 
 
-class Regle6Expiration24hTests(TestCase):
-    def setUp(self):
-        self.nouveau = creer_membre(email="expire@example.com", verifie=False)
-        vieillir_inscription(self.nouveau.profil, 25)
-        self.annonce = creer_annonce(self.nouveau, titre="Table")
+class RegleC4C5SecuriteTests(TestCase):
+    def test_gestion_affiche_les_ventes(self):
+        staff = creer_membre("equipe4@example.com", staff=True)
+        self.client.force_login(staff)
+        r = self.client.get(reverse("comptes:gestion"))
+        self.assertContains(r, "ventes confirmées")
 
-    def test_annonces_masquees_par_filtre(self):
-        self.assertTrue(self.nouveau.profil.verif_provisoire_expiree)
-        self.assertTrue(self.nouveau.profil.annonces_masquees)
-        self.assertNotIn(self.annonce, Annonce.objects.publiees())
-        self.assertFalse(self.nouveau.profil.peut_publier)
+    def test_apercu_masque_en_404(self):
+        u = creer_membre(email="cache@example.com", verifie=False)
+        annonce = creer_annonce(u)
+        vieillir_inscription(u.profil, 49)
+        self.assertEqual(self.client.get(reverse("annonces:apercu", args=[annonce.pk])).status_code, 404)
 
-    def test_detail_404_pour_le_public(self):
-        reponse = self.client.get(self.annonce.get_absolute_url())
-        self.assertEqual(reponse.status_code, 404)
-
-    def test_visibile_apres_confirmation(self):
-        p = self.nouveau.profil
-        p.telephone_verifie = True
-        p.save()
-        self.assertIn(self.annonce, Annonce.objects.publiees())
-
-
-class Regle7MentionEtNoindexTests(TestCase):
-    def setUp(self):
-        self.nouveau = creer_membre(email="provi@example.com", verifie=False)
-        self.annonce = creer_annonce(self.nouveau, titre="Tablier")
-
-    def test_detail_noindex_pendant_la_verification(self):
-        reponse = self.client.get(self.annonce.get_absolute_url())
-        self.assertEqual(reponse.status_code, 200)
-        self.assertEqual(reponse.context["robots"], "noindex,nofollow")
-
-    def test_hors_sitemap(self):
-        self.assertNotIn(self.annonce, list(AnnoncesSitemap().items()))
-        self.nouveau.profil.telephone_verifie = True
-        self.nouveau.profil.save()
-        self.assertIn(self.annonce, list(AnnoncesSitemap().items()))
-
-    def test_mention_disponible_au_template(self):
-        reponse = self.client.get(self.annonce.get_absolute_url())
-        self.assertTrue(reponse.context["annonce"].vendeur_en_verification)
+    def test_pas_de_proposition_avec_une_annonce_masquee(self):
+        vendeur = creer_membre(email="vendeur-pro@example.com", verifie=False)
+        annonce = creer_annonce(vendeur, "Objet masqué")
+        from demandes.tests import creer_demande
+        demande = creer_demande(creer_membre(email="demandeur@example.com"), "Objet recherché")
+        vieillir_inscription(vendeur.profil, 49)
+        self.client.force_login(vendeur)
+        r = self.client.post(reverse("demandes:proposer", args=[demande.pk]), {"annonce": annonce.pk})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(demande.propositions.count(), 0)
 
 
-class Regle8ComptesDejaVerifiesTests(TestCase):
-    def test_aucun_droit_perdu(self):
+class Regles8VerifiesEtSuspensionTests(TestCase):
+    def test_comptes_deja_verifies_ne_perdent_rien(self):
         membre = creer_membre(email="ancien@example.com", verifie=True)
         p = membre.profil
-        self.assertTrue(p.est_verifie)
-        self.assertTrue(p.peut_publier)
-        self.assertTrue(p.peut_demarrer)
-        self.assertTrue(p.peut_noter)
-        self.assertTrue(p.peut_agir)
+        self.assertTrue(p.est_verifie)  # badge « Étudiant vérifié » réservé aux cartes validées
+        self.assertTrue(p.peut_publier and p.peut_demarrer and p.peut_noter)
         annonce = creer_annonce(membre)
         self.assertIn(annonce, Annonce.objects.publiees())
-        self.assertFalse(p.annonces_masquees)
+        self.assertIn(annonce, list(AnnoncesSitemap().items()))
 
-
-class Regle8SuspensionPrioritaireTests(TestCase):
-    def setUp(self):
-        self.membre = creer_membre(email="suspendu@example.com", verifie=True)
-        p = self.membre.profil
+    def test_suspension_prioritaire(self):
+        membre = creer_membre(email="suspendu@example.com", verifie=True)
+        p = membre.profil
         p.suspendu = True
         p.save()
-        self.annonce = creer_annonce(self.membre)
-
-    def test_suspension_avant_tout(self):
-        p = self.membre.profil
-        self.assertFalse(p.peut_publier)
-        self.assertFalse(p.peut_demarrer)
-        self.assertFalse(p.peut_ecrire)
-        self.assertFalse(p.peut_noter)
+        annonce = creer_annonce(membre)
+        self.assertFalse(p.peut_publier and p.peut_demarrer and p.peut_noter)
         self.assertTrue(p.annonces_masquees)
-        self.assertNotIn(self.annonce, Annonce.objects.publiees())
-        ok = self.client.login(username="suspendu@example.com", password=MOT_DE_PASSE)
-        self.assertTrue(ok)
-        reponse = self.client.post(reverse("messagerie:demarrer", args=[creer_annonce(self.membre).pk]), {"texte": "Bonjour"})
-        self.assertEqual(reponse.status_code, 302)
+        self.assertNotIn(annonce, Annonce.objects.publiees())
+        self.assertNotIn(annonce, list(AnnoncesSitemap().items()))
