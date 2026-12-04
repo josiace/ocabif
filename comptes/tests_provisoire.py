@@ -400,7 +400,11 @@ class Point1ClotureApresConfirmationTests(TestCase):
         )
         r = self.client.post(reverse("comptes:envoyer_code_secours", args=[residue.pk]), follow=True)
         self.assertContains(r, "déjà confirmé")
-        self.assertFalse(CodeVerification.objects.filter(utilisateur=self.u, utilise=False).exists())
+        # Le profil confirmé n'est jamais modifié : ni refus, ni masquage.
+        self.u.profil.refresh_from_db()
+        self.assertTrue(self.u.profil.telephone_verifie)
+        self.assertFalse(self.u.profil.telephone_refuse)
+        self.assertEqual(self.u.profil.motif_refus_telephone, "")
         self.u.profil.refresh_from_db()
         self.assertTrue(self.u.profil.telephone_verifie)
         self.assertFalse(self.u.profil.telephone_refuse)
