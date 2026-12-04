@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
+from django.http import HttpResponse
 from django.urls import include, path, re_path
 from django.views.static import serve
 
@@ -14,7 +15,22 @@ handler500 = "annonces.views.erreur_500"
 admin.site.site_header = "Ocabif — administration"
 admin.site.site_title = "Ocabif"
 
+
+def sante(request):
+    """Page de health-check pour le cron de keep-alive.
+
+    Volontairement sans accès base de données, sans session, sans template :
+    elle sert uniquement à maintenir le serveur éveillé sans réveiller la base.
+    """
+    return HttpResponse(
+        "ok",
+        content_type="text/plain",
+        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+    )
+
+
 urlpatterns = [
+    path("sante/", sante, name="sante"),
     path("admin/", admin.site.urls),
     path("robots.txt", annonces_views.robots_txt, name="robots"),
     path("sitemap.xml", sitemap, {"sitemaps": {**SITEMAPS, "demandes": DemandesSitemap}}, name="sitemap"),
