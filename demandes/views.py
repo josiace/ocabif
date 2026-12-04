@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 from annonces.apercu import apercu_texte
 from annonces.models import Annonce, Categorie
 from annonces.views import _fil_ariane, _jsonld, _url_absolue
-from comptes.decorators import verifie_requis
+from comptes.decorators import membre_actif_requis, telephone_requis
 from messagerie.models import Conversation
 from messagerie.views import _envoyer, _trop_de_messages
 from avis.services import stats_utilisateur
@@ -64,7 +64,7 @@ def detail(request, slug, pk):
 
     annonces_possibles, deja_proposees = [], set()
     peut_proposer = (
-        request.user.is_authenticated and not proprietaire and demande.est_active and request.user.profil.peut_agir
+        request.user.is_authenticated and not proprietaire and demande.est_active and request.user.profil.peut_demarrer
     )
     if peut_proposer:
         deja_proposees = set(demande.propositions.filter(annonce__vendeur=request.user).values_list("annonce_id", flat=True))
@@ -104,7 +104,7 @@ def mes_demandes(request):
     return render(request, "demandes/mes_demandes.html", {"demandes": demandes, "meta_title": "Mes recherches"})
 
 
-@verifie_requis
+@membre_actif_requis
 def creer(request):
     actives = request.user.demandes.actives().count()
     if actives >= settings.DEMANDES_ACTIVES_MAX:
@@ -120,7 +120,7 @@ def creer(request):
     return render(request, "demandes/formulaire.html", {"form": form, "meta_title": "Publier une recherche"})
 
 
-@verifie_requis
+@membre_actif_requis
 def modifier(request, pk):
     demande = get_object_or_404(Demande, pk=pk, auteur=request.user)
     if demande.statut == Demande.SUSPENDUE:
@@ -150,7 +150,7 @@ def trouvee(request, pk):
     return redirect("demandes:mes_demandes")
 
 
-@verifie_requis
+@membre_actif_requis
 @require_POST
 def relancer(request, pk):
     demande = get_object_or_404(Demande, pk=pk, auteur=request.user)
@@ -175,7 +175,7 @@ def supprimer(request, pk):
 
 # ---------- répondre à une recherche ----------
 
-@verifie_requis
+@telephone_requis
 @require_POST
 def proposer(request, pk):
     """Un vendeur propose une de ses annonces : ouvre (ou réutilise) la discussion avec l'auteur de la recherche."""
