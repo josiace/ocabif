@@ -67,9 +67,9 @@ def accueil(request):
     })
     return render(request, "annonces/accueil.html", {
         "annonces": recentes, "categories": categories, "jsonld": jsonld,
-        "demandes": Demande.objects.actives().complet()[:6],
+        "demandes": Demande.objects.visibles().complet()[:6],
         "meta_title": "Ocabif — Achetez et vendez d'occasion entre étudiants à Bamako",
-        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : petites annonces d'occasion entre étudiants vérifiés au Mali. Gratuit, sûr, local.",
+        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : petites annonces d'occasion entre étudiants au Mali. Gratuit, sûr, local.",
         "canonical": _url_absolue("/"),
     })
 
@@ -220,6 +220,7 @@ def _traiter_formulaire(request, form, annonce=None):
         return None
 
     publier = request.POST.get("action") == "publier"
+    deja_en_ligne = objet.pk is not None and objet.est_publiee
     with transaction.atomic():
         objet = form.save(commit=False)
         objet.vendeur = request.user
@@ -229,6 +230,12 @@ def _traiter_formulaire(request, form, annonce=None):
         if supprimer:
             objet.photos.filter(pk__in=supprimer).delete()
         _enregistrer_photos(objet, nouvelles)
+
+    if publier and deja_en_ligne:
+        # Modifier une annonce déjà en ligne : ni publication comptée, ni quota, ni passage en brouillon.
+        objet.publier()
+        messages.success(request, "Vos modifications sont en ligne.")
+        return redirect("annonces:mes_annonces")
 
     if publier:
         profil = request.user.profil
@@ -317,6 +324,8 @@ def publiee(request, pk):
 def apercu(request, pk):
     """Image de partage 1200×630 (JPEG) : photo + prix + titre, pour WhatsApp et Facebook."""
     annonce = get_object_or_404(Annonce.objects.publiques().complet(), pk=pk)
+    if annonce.vendeur.profil.annonces_masquees and not request.user.is_staff:
+        raise Http404  # ne pas exposer une image de partage d'une annonce masquée
     return HttpResponse(apercu_annonce(annonce), content_type="image/jpeg")
 
 
