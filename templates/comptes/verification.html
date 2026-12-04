@@ -8,8 +8,26 @@
     <h2>1. Confirmer mon téléphone {% if profil.telephone_verifie %}<span class="badge badge-ok">✔ Fait</span>{% endif %}</h2>
     {% if profil.telephone_verifie %}
       <p>Numéro confirmé : <strong>{{ profil.telephone }}</strong></p>
+      <p class="discret">Vous pouvez publier, contacter les vendeurs et noter. La carte d'étudiant n'est demandée qu'à partir de votre 3<sup>e</sup> publication sans carte.</p>
     {% else %}
       <p>Votre numéro : <strong>{{ profil.telephone }}</strong></p>
+      {% if profil.telephone_refuse %}
+        <p class="alerte alerte-error">Votre code a été refusé par l'équipe. Motif : {{ profil.motif_refus_telephone }}.
+        Corrigez votre numéro ci-dessous puis redemandez un code : aucun nouveau délai de 24 h ne s'applique.</p>
+      {% endif %}
+      {% if profil.en_verification_provisoire %}
+        <p class="alerte alerte-info">Pendant les 24 h qui suivent votre inscription, vous pouvez publier des annonces et répondre aux discussions existantes, mais pas démarrer de discussion ni noter.</p>
+      {% elif profil.verif_provisoire_expiree %}
+        <p class="alerte alerte-warning">Le délai de 24 h est écoulé : vos annonces sont masquées jusqu'à la confirmation de votre téléphone.</p>
+      {% endif %}
+      <details{% if profil.telephone_refuse %} open{% endif %}>
+        <summary>Corriger mon numéro</summary>
+        <form method="post" class="formulaire formulaire-ligne">
+          {% csrf_token %}<input type="hidden" name="etape" value="telephone">
+          {% include "partials/champ.html" with champ=telephone_form.telephone %}
+          <button class="btn btn-secondaire" type="submit">Enregistrer le numéro</button>
+        </form>
+      </details>
       {% if demande_verif %}
         <p>Une ancienne demande est toujours en cours. Envoyez ce message depuis votre téléphone {{ profil.telephone }} à l’un des numéros de l’équipe :</p>
         <p class="code-verif">{{ demande_verif.code }}</p>
@@ -40,9 +58,11 @@
       <p>Vous êtes <strong>étudiant vérifié</strong>. Votre photo a été supprimée de nos serveurs après contrôle.</p>
     {% else %}
       {% if profil.statut_verification == 'en_attente' %}
-        <p>Votre carte est en cours de contrôle (en général sous 24 h). En attendant, vous pouvez <a href="{% url 'annonces:creer' %}">préparer vos annonces en brouillon</a>.</p>
+        <p>Votre carte est en cours de contrôle (en général sous 24 h). Vous pouvez publier : au-delà de 2 annonces publiées sans carte, une carte envoyée est requise.</p>
       {% elif profil.statut_verification == 'refuse' %}
-        <p class="alerte alerte-error">Votre dossier a été refusé : {{ profil.motif_refus }}. Vous pouvez renvoyer une photo corrigée.</p>
+        <p class="alerte alerte-error">Votre carte a été refusée : {{ profil.motif_refus }}. Vos annonces sont masquées jusqu'à l'envoi d'une nouvelle photo.</p>
+      {% else %}
+        <p class="discret">La carte n'est pas exigée pour commencer : téléphone confirmé, vous avez un accès complet. Au-delà de 2 publications sans carte, une carte envoyée (même en attente) sera requise pour publier.</p>
       {% endif %}
       <p class="discret">Envoyez la photo du recto de votre carte, nette et lisible. Elle n'est vue que par l'équipe, <strong>jamais par les autres membres</strong>, et elle est <strong>supprimée dès la validation</strong>. Nous ne gardons que le résultat (« vérifié le … »).</p>
       <form method="post" enctype="multipart/form-data" class="formulaire">{% csrf_token %}<input type="hidden" name="etape" value="carte">

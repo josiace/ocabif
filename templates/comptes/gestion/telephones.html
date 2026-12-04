@@ -2,7 +2,7 @@
 {% block content %}
 <p class="ariane"><a href="{% url 'comptes:gestion' %}">Gestion</a> › Téléphones</p>
 <h1>Vérifications WhatsApp</h1>
-<p class="discret">Les codes ci-dessous sont générés automatiquement. Ouvrez la conversation WhatsApp du numéro indiqué et transmettez le code au membre. Le code n’est visible que dans cet espace réservé à l’équipe et expire automatiquement.</p>
+<p class="discret">Les codes ci-dessous sont générés automatiquement et valables {{ form_refus|yesno:"24 heures,24 heures" }} (24 h). Ouvrez la conversation WhatsApp du numéro indiqué et transmettez le code au membre. Le code n’est visible que dans cet espace réservé à l’équipe et expire automatiquement.</p>
 <form class="formulaire formulaire-ligne" method="get">
   <input class="champ" type="search" name="q" value="{{ q }}" placeholder="Numéro, nom ou e-mail" aria-label="Rechercher">
   <button class="btn btn-secondaire" type="submit">Chercher</button>
@@ -17,6 +17,12 @@
     Code à transmettre : <strong class="code-verif">{{ item.code }}</strong><br>
     <span class="discret">Généré le {{ item.objet.cree_le|date:"j F à H:i" }} · expire dans {{ item.objet.expire_le|timeuntil }}</span></p>
     {% if item.lien_whatsapp %}<div class="actions"><a class="btn btn-whatsapp" href="{{ item.lien_whatsapp }}" target="_blank" rel="noopener">Ouvrir WhatsApp et envoyer le code</a></div>{% endif %}
+    <form method="post" action="{% url 'comptes:refuser_code' item.objet.pk %}" class="formulaire formulaire-ligne">
+      {% csrf_token %}
+      <input class="champ" type="text" name="motif" maxlength="200" required placeholder="Motif du refus (obligatoire)" aria-label="Motif du refus">
+      <button class="btn btn-danger" type="submit">Refuser</button>
+    </form>
+    <p class="discret">Refuser masque les annonces du membre et lui demande de corriger son numéro puis de redemander un code (sans nouveau délai de 24 h). À la confirmation, tout réapparaît.</p>
   </div>
 </article>
 {% empty %}<div class="vide"><p>Aucun code en attente de transmission.</p></div>{% endfor %}
