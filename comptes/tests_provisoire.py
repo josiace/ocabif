@@ -136,34 +136,21 @@ class RegleBParcoursMessageTests(TestCase):
     def test_code_secours_par_le_staff_puis_saisie_par_le_membre(self):
         self.client.post(reverse("comptes:inscription"), self.donnees)
         u = Profil.objects.exclude(telephone="").first().utilisateur
+        Profil.objects.filter(pk=u.profil.pk).update(telephone_refuse=True, motif_refus_telephone="Faux numéro")
         demande = DemandeVerification.objects.get(utilisateur=u)
         staff = creer_membre("equipe3@example.com", staff=True)
         self.client.force_login(staff)
         self.client.post(reverse("comptes:envoyer_code_secours", args=[demande.pk]))
-        code_entree = CodeVerification.objects.get(utilisateur=u, utilise=False)
-        code = code_entree.lire_code_pour_equipe()
+        code = CodeVerification.objects.get(utilisateur=u, utilise=False).lire_code_pour_equipe()
         self.assertTrue(code)
-        # Le membre voit maintenant le champ de saisie du code.
+        # Le membre voit maintenant le champ de saisie du code et le confirme.
         self.client.force_login(u)
         r = self.client.get(reverse("comptes:verification"))
         self.assertContains(r, "verifier_code")
         self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": code})
         u.profil.refresh_from_db()
         self.assertTrue(u.profil.telephone_verifie)
-        # La confirmation lève un éventuel refus.
-        Profil.objects.filter(pk=u.profil.pk).update(telephone_refuse=True, motif_refus_telephone="ancien")
-        self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": "000000"})
-        Profil.objects.filter(pk=u.profil.pk).update(telephone_verifie=False)
-        code2_entree = CodeVerification.objects.create(
-            utilisateur=u, code_hash=code_entree.code_hash, code_chiffre=code_entree.code_chiffre,
-            expire_le=timezone.now() + timedelta(hours=24),
-        )
-        # re-vérifie avec un nouveau code : le refus est levé à la confirmation
-        CodeVerification.objects.filter(pk=code2_entree.pk).update(tentatives=0)
-        self.client.post(reverse("comptes:verification"), {"etape": "verifier_code", "code": code})
-        u.profil.refresh_from_db()
-        self.assertTrue(u.profil.telephone_verifie)
-        self.assertFalse(u.profil.telephone_refuse)
+        self.assertFalse(u.profil.telephone_refuse, "la confirmation lève le refus")
         self.assertEqual(u.profil.motif_refus_telephone, "")
 
 
@@ -173,9 +160,10 @@ class RegleC1ChangementNumeroTests(TestCase):
         self.client.force_login(self.u)
 
     def test_numero_invalide_affiche_les_erreurs(self):
-        r = self.client.post(reverse("comptes:verification"), {"etape": "telephone", "telephone": "abc"}, follow=True)
+        r = self.client.post(reverse("comptes:verification"), {"etape": "telephone", "telephone": "abc"})
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Numéro invalide")
+        self.assertIn("telephone", r.context["telephone_form"].errors)
+        self.assertIn("Numéro invalide", str(r.context["telephone_form"].errors))
         self.u.profil.refresh_from_db(fields=["telephone"])
         self.assertEqual(self.u.profil.telephone, "+22370000001")
 
@@ -207,14 +195,18 @@ class RegleC1ChangementNumeroTests(TestCase):
 
 
 class RegleC2RecherchesMasqueesTests(TestCase):
+    @staticmethod
+    def creer_demande(auteur, titre):
+        from annonces.models import Categorie
+
+        cat = Categorie.objects.first() or Categorie.objects.create(nom="Livres", slug="livres")
+        return Demande.objects.create(auteur=auteur, categorie=cat, titre=titre, description="Recherche d'occasion.")
+
     def setUp(self):
         self.auteur = creer_membre(email="chercheur@example.com", verifie=False)
-        from demandes.tests import creer_demande  # réutilise la fabrique
-
-        self.demande = creer_demande(self.auteur, "Atlas cherché")
+        self.demande = self.creer_demande(self.auteur, "Atlas cherché")
 
     def test_masquees_apres_expiration(self):
-        from comptes.tests_provisoire import vieillir_inscription
         vieillir_inscription(self.auteur.profil, 49)
         self.assertNotIn(self.demande, Demande.objects.visibles())
         self.assertEqual(self.client.get(self.demande.get_absolute_url()).status_code, 404)
@@ -225,7 +217,6 @@ class RegleC2RecherchesMasqueesTests(TestCase):
         self.assertEqual(self.client.get(self.demande.get_absolute_url()).status_code, 200)
 
     def test_noindex_et_hors_sitemap_pendant_la_verification(self):
-        self.assertIn(self.demande, list(DemandesSitemap().items()) if False else [])
         self.assertNotIn(self.demande, list(DemandesSitemap().items()))
         r = self.client.get(self.demande.get_absolute_url())
         self.assertEqual(r.status_code, 200)
@@ -288,8 +279,13 @@ class RegleC4C5SecuriteTests(TestCase):
     def test_pas_de_proposition_avec_une_annonce_masquee(self):
         vendeur = creer_membre(email="vendeur-pro@example.com", verifie=False)
         annonce = creer_annonce(vendeur, "Objet masqué")
-        from demandes.tests import creer_demande
-        demande = creer_demande(creer_membre(email="demandeur@example.com"), "Objet recherché")
+        from annonces.models import Categorie
+
+        cat = Categorie.objects.first() or Categorie.objects.create(nom="Livres", slug="livres")
+        demande = Demande.objects.create(
+            auteur=creer_membre(email="demandeur@example.com"), categorie=cat,
+            titre="Objet recherché", description="Recherche d'occasion.",
+        )
         vieillir_inscription(vendeur.profil, 49)
         self.client.force_login(vendeur)
         r = self.client.post(reverse("demandes:proposer", args=[demande.pk]), {"annonce": annonce.pk})
