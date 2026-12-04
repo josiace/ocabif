@@ -93,6 +93,12 @@ def verification(request):
                     profil.telephone_refuse = False
                     profil.motif_refus_telephone = ""
                     profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone"])
+                    # Confirmation par code de secours : on clôture demandes et codes en attente
+                    # pour qu'aucun traitement d'équipe n'agisse ensuite sur un profil confirmé.
+                    CodeVerification.objects.filter(utilisateur=request.user, utilise=False).update(utilise=True, code_chiffre="")
+                    DemandeVerification.objects.filter(
+                        utilisateur=request.user, statut=DemandeVerification.EN_ATTENTE
+                    ).update(statut=DemandeVerification.REFUSEE, traite_le=timezone.now())
                     messages.success(request, "Téléphone vérifié ✔")
                     return redirect("comptes:verification")
                 messages.error(request, "Code incorrect ou expiré. Demandez un nouveau code à l'équipe.")
@@ -207,7 +213,8 @@ def gestion(request):
     return render(request, "comptes/gestion/accueil.html", {
         "nb_validations": Profil.objects.filter(statut_verification=Profil.EN_ATTENTE).count(),
         "nb_telephones": DemandeVerification.objects.filter(
-            statut=DemandeVerification.EN_ATTENTE, expire_le__gt=timezone.now()
+            statut=DemandeVerification.EN_ATTENTE, expire_le__gt=timezone.now(),
+            utilisateur__profil__telephone_verifie=False,
         ).count(),
         "nb_signalements": Signalement.objects.filter(statut=Signalement.NOUVEAU).count(),
         "nb_alertes": len(moderation.utilisateurs_a_surveiller()),
@@ -281,7 +288,8 @@ def gestion_telephones(request):
     q = request.GET.get("q", "").strip()
     maintenant = timezone.now()
     demandes = DemandeVerification.objects.filter(
-        statut=DemandeVerification.EN_ATTENTE, expire_le__gt=maintenant
+        statut=DemandeVerification.EN_ATTENTE, expire_le__gt=maintenant,
+        utilisateur__profil__telephone_verifie=False,
     ).select_related("utilisateur", "utilisateur__profil").order_by("cree_le")
     codes_qs = CodeVerification.objects.filter(
         utilise=False, expire_le__gt=maintenant, utilisateur__profil__telephone_verifie=False
@@ -334,6 +342,9 @@ def gestion_telephones(request):
 def envoyer_code_secours(request, pk):
     """Numéro de l'expéditeur invisible : l'équipe émet un code à 6 chiffres et le transmet au membre."""
     demande = get_object_or_404(DemandeVerification, pk=pk, statut=DemandeVerification.EN_ATTENTE)
+    if demande.utilisateur.profil.telephone_verifie:
+        messages.info(request, "Téléphone déjà confirmé : aucune action nécessaire.")
+        return redirect("comptes:gestion_telephones")
     code = CodeVerification.emettre(demande.utilisateur)
     if code is None:
         messages.error(request, "Impossible d'émettre un code (limite horaire ou délai de renvoi). Réessayez plus tard.")
@@ -351,10 +362,13 @@ def refuser_code(request, pk):
     if not form.is_valid():
         messages.error(request, "Indiquez un motif de refus.")
         return redirect("comptes:gestion_telephones")
+    profil = entree.utilisateur.profil
+    if profil.telephone_verifie:
+        messages.info(request, "Téléphone déjà confirmé : le profil n'est pas modifié.")
+        return redirect("comptes:gestion_telephones")
     entree.utilise = True
     entree.code_chiffre = ""
     entree.save(update_fields=["utilise", "code_chiffre"])
-    profil = entree.utilisateur.profil
     profil.telephone_refuse = True
     profil.motif_refus_telephone = form.cleaned_data["motif"]
     profil.save(update_fields=["telephone_refuse", "motif_refus_telephone"])
@@ -400,8 +414,12 @@ def refuser_telephone(request, pk):
     if not form.is_valid():
         messages.error(request, "Indiquez un motif de refus.")
         return redirect("comptes:gestion_telephones")
-    demande.refuser(request.user)
     profil = demande.utilisateur.profil
+    if profil.telephone_verifie:
+        demande.refuser(request.user)  # clôture la demande sans toucher au profil confirmé
+        messages.info(request, "Téléphone déjà confirmé : le profil n'est pas modifié.")
+        return redirect("comptes:gestion_telephones")
+    demande.refuser(request.user)
     profil.telephone_refuse = True
     profil.motif_refus_telephone = form.cleaned_data["motif"]
     profil.save(update_fields=["telephone_refuse", "motif_refus_telephone"])
