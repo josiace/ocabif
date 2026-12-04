@@ -1,112 +1,171 @@
 == makemigrations --check ==
-Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/manage.py", line 23, in <module>
-    main()
-  File "/home/runner/work/ocabif/ocabif/manage.py", line 19, in main
-    execute_from_command_line(sys.argv)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/management/__init__.py", line 443, in execute_from_command_line
-    utility.execute()
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/management/__init__.py", line 383, in execute
-    settings.INSTALLED_APPS
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/conf/__init__.py", line 122, in __getattr__
-    self._setup(name)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/conf/__init__.py", line 109, in _setup
-    self._wrapped = Settings(settings_module)
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/conf/__init__.py", line 253, in __init__
-    mod = importlib.import_module(self.SETTINGS_MODULE)
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/importlib/__init__.py", line 90, in import_module
-    return _bootstrap._gcd_import(name[level:], package, level)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
-  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
-  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
-  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
-  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
-  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
-  File "/home/runner/work/ocabif/ocabif/config/settings.py", line 19, in <module>
-    raise RuntimeError("Définissez SECRET_KEY en production.")
-RuntimeError: Définissez SECRET_KEY en production.
-makemigrations: 1
+No changes detected
+makemigrations: 0
 == python manage.py test ==
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 1068, in render_annotated
-    return self.render(context)
-           ^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/loader_tags.py", line 66, in render
-    result = block.nodelist.render(context)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 1107, in render
-    return SafeString("".join([node.render_annotated(context) for node in self]))
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 1068, in render_annotated
-    return self.render(context)
-           ^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/defaulttags.py", line 249, in render
-    nodelist.append(node.render_annotated(context))
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 1068, in render_annotated
-    return self.render(context)
-           ^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/defaulttags.py", line 333, in render
-    return nodelist.render(context)
-           ^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 1107, in render
-    return SafeString("".join([node.render_annotated(context) for node in self]))
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 1068, in render_annotated
-    return self.render(context)
-           ^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 1166, in render
-    output = self.filter_expression.resolve(context)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/base.py", line 832, in resolve
-    new_obj = func(obj, *arg_vals)
-              ^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/template/defaultfilters.py", line 831, in timeuntil_filter
-    return timeuntil(value, arg)
-           ^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/utils/timesince.py", line 143, in timeuntil
-    return timesince(d, now, reversed=True, time_strings=time_strings, depth=depth)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/utils/timesince.py", line 62, in timesince
-    d = datetime.datetime(d.year, d.month, d.day)
-                          ^^^^^^
-AttributeError: 'datetime.timedelta' object has no attribute 'year'
-
+Creating test database for alias 'default'...
+../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/runner/work/ocabif/ocabif/staticfiles/
+  mw_instance = middleware(adapted_handler)
+E..EE.E................................................................................F.................................................................
 ======================================================================
-FAIL: test_demande_expiree_regeneree (comptes.tests_provisoire.RegleBParcoursMessageTests.test_demande_expiree_regeneree)
+ERROR: test_delai_provisoire_expire_bloque_la_publication (annonces.tests.PublicationTests.test_delai_provisoire_expire_bloque_la_publication)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_provisoire.py", line 94, in test_demande_expiree_regeneree
-    self.assertEqual(DemandeVerification.objects.filter(utilisateur=u, statut=DemandeVerification.EN_ATTENTE).count(), 1)
-AssertionError: 2 != 1
+  File "/home/runner/work/ocabif/ocabif/annonces/tests.py", line 143, in test_delai_provisoire_expire_bloque_la_publication
+    self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test()]})
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1157, in post
+    response = super().post(
+               ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 499, in post
+    return self.generic(
+           ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 671, in generic
+    return self.request(**r)
+           ^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1091, in request
+    self.check_exception(response)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 805, in check_exception
+    raise exc_value
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/exception.py", line 56, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py", line 199, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/contrib/auth/decorators.py", line 60, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 285, in creer
+    reponse = _traiter_formulaire(request, form)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 223, in _traiter_formulaire
+    deja_en_ligne = objet.pk is not None and objet.est_publiee
+                    ^^^^^
+UnboundLocalError: cannot access local variable 'objet' where it is not associated with a value
 
 ======================================================================
-FAIL: test_numero_invalide_affiche_les_erreurs (comptes.tests_provisoire.RegleC1ChangementNumeroTests.test_numero_invalide_affiche_les_erreurs)
+ERROR: test_membre_provisoire_peut_publier_pendant_le_delai (annonces.tests.PublicationTests.test_membre_provisoire_peut_publier_pendant_le_delai)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_provisoire.py", line 168, in test_numero_invalide_affiche_les_erreurs
-    self.assertEqual(self.u.profil.telephone, "+22370000001")
-AssertionError: '+22370000138' != '+22370000001'
-- +22370000138
-?           --
-+ +22370000001
-?          ++
+  File "/home/runner/work/ocabif/ocabif/annonces/tests.py", line 134, in test_membre_provisoire_peut_publier_pendant_le_delai
+    self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test()]})
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1157, in post
+    response = super().post(
+               ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 499, in post
+    return self.generic(
+           ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 671, in generic
+    return self.request(**r)
+           ^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1091, in request
+    self.check_exception(response)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 805, in check_exception
+    raise exc_value
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/exception.py", line 56, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py", line 199, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/contrib/auth/decorators.py", line 60, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 285, in creer
+    reponse = _traiter_formulaire(request, form)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 223, in _traiter_formulaire
+    deja_en_ligne = objet.pk is not None and objet.est_publiee
+                    ^^^^^
+UnboundLocalError: cannot access local variable 'objet' where it is not associated with a value
 
+======================================================================
+ERROR: test_membre_verifie_avec_photo_publie (annonces.tests.PublicationTests.test_membre_verifie_avec_photo_publie)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/ocabif/ocabif/annonces/tests.py", line 124, in test_membre_verifie_avec_photo_publie
+    r = self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test("a.png"), image_test("b.png")]})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1157, in post
+    response = super().post(
+               ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 499, in post
+    return self.generic(
+           ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 671, in generic
+    return self.request(**r)
+           ^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1091, in request
+    self.check_exception(response)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 805, in check_exception
+    raise exc_value
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/exception.py", line 56, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py", line 199, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/contrib/auth/decorators.py", line 60, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 285, in creer
+    reponse = _traiter_formulaire(request, form)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 223, in _traiter_formulaire
+    deja_en_ligne = objet.pk is not None and objet.est_publiee
+                    ^^^^^
+UnboundLocalError: cannot access local variable 'objet' where it is not associated with a value
+
+======================================================================
+ERROR: test_publier_sans_photo_reste_brouillon (annonces.tests.PublicationTests.test_publier_sans_photo_reste_brouillon)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/ocabif/ocabif/annonces/tests.py", line 148, in test_publier_sans_photo_reste_brouillon
+    self.client.post(reverse("annonces:creer"), self.donnees())
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1157, in post
+    response = super().post(
+               ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 499, in post
+    return self.generic(
+           ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 671, in generic
+    return self.request(**r)
+           ^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 1091, in request
+    self.check_exception(response)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/test/client.py", line 805, in check_exception
+    raise exc_value
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/exception.py", line 56, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py", line 199, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/contrib/auth/decorators.py", line 60, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 285, in creer
+    reponse = _traiter_formulaire(request, form)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/annonces/views.py", line 223, in _traiter_formulaire
+    deja_en_ligne = objet.pk is not None and objet.est_publiee
+                    ^^^^^
+UnboundLocalError: cannot access local variable 'objet' where it is not associated with a value
 
 ======================================================================
 FAIL: test_modifier_ne_compte_pas_une_publication (comptes.tests_provisoire.RegleC3ModificationAnnonceEnLigneTests.test_modifier_ne_compte_pas_une_publication)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_provisoire.py", line 243, in test_modifier_ne_compte_pas_une_publication
-    self.assertEqual(u.profil.publications_sans_carte, 1)
-AssertionError: 0 != 1
+  File "/home/runner/work/ocabif/ocabif/comptes/tests_provisoire.py", line 254, in test_modifier_ne_compte_pas_une_publication
+    self.assertEqual(annonce.titre, "Sac à dos renforcé")
+AssertionError: 'Sac à dos' != 'Sac à dos renforcé'
+- Sac à dos
++ Sac à dos renforcé
+
 
 ----------------------------------------------------------------------
-Ran 155 tests in 4.498s
+Ran 155 tests in 4.721s
 
-FAILED (failures=3, errors=6)
+FAILED (failures=1, errors=4)
 Destroying test database for alias 'default'...
 Found 155 test(s).
 System check identified no issues (0 silenced).
