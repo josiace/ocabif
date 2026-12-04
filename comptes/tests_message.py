@@ -44,7 +44,8 @@ class DemandeTests(TestCase):
         d = DemandeVerification.objects.get(utilisateur=self.u)
         self.assertRegex(d.code, r"^OCA-\d{6}$")
         self.assertContains(r, d.code)
-        self.assertEqual(len(r.context["canaux"]), 3)  # le canal inactif est masqué
+        self.assertEqual(len(r.context["canaux_whatsapp"]), 2)  # le canal inactif est masqué
+        self.assertEqual(len(r.context["canaux_sms"]), 1)
         # une seconde demande réutilise la première
         self.client.post(reverse("comptes:verification"), {"etape": "demander_message"})
         self.assertEqual(DemandeVerification.objects.count(), 1)
