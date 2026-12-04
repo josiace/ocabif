@@ -2,7 +2,7 @@
 {% block content %}
 <p class="ariane"><a href="{% url 'comptes:gestion' %}">Gestion</a> › Téléphones</p>
 <h1>Confirmations de téléphone</h1>
-<p class="discret">Parcours principal : le membre envoie lui-même le message prérempli (code {{ form_refus|length|yesno:"" }}OCA-xxxxxx) depuis son numéro. Comparez le numéro de l'expéditeur du message reçu avec le numéro attendu ci-dessous avant de confirmer.</p>
+<p class="discret">Parcours principal : le membre envoie lui-même le message prérempli (code OCA-xxxxxx) depuis son numéro. Comparez le numéro de l'expéditeur du message reçu avec le numéro attendu ci-dessous avant de confirmer.</p>
 <form class="formulaire formulaire-ligne" method="get">
   <input class="champ" type="search" name="q" value="{{ q }}" placeholder="Code, numéro, nom ou e-mail" aria-label="Rechercher">
   <button class="btn btn-secondaire" type="submit">Chercher</button>
