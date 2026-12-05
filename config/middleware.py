@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from comptes.mesure import (
     COOKIE_UTM, COOKIE_UTM_JOURS, ROBOTS_UA, nettoyer_source,
-    source_de_visite, visites_exclues, declencher_envoi,
+    source_de_visite, declencher_envoi,
 )
 from comptes.models import VisiteJour
 
