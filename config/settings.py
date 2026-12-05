@@ -62,6 +62,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "config.middleware.NoIndexMiddleware",
     "config.middleware.HorsLigneMiddleware",
+    "config.middleware.MesureMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -202,6 +203,16 @@ NOINDEX_PREFIXES = (
 SERVE_MEDIA = env_bool("SERVE_MEDIA", DEBUG)
 # Change la version du cache hors ligne si besoin de forcer une mise à jour chez tous les utilisateurs.
 PWA_VERSION = os.environ.get("PWA_VERSION", "1")
+
+# Mesure d'audience et conversions vers Growth Copilot. Sans GROWTH_URL et GROWTH_KEY,
+# rien n'est envoyé et rien ne casse : la clé ne vit jamais dans le code.
+GROWTH_URL = os.environ.get("GROWTH_URL", "").rstrip("/")
+GROWTH_KEY = os.environ.get("GROWTH_KEY", "")
+GROWTH_DELAI_S = 70  # délai d'attente HTTP de l'envoi (jamais bloquant : envoi en arrière-plan)
+COOKIE_UTM = "ocutm"  # cookie interne d'attribution (30 jours), sans donnée personnelle
+COOKIE_UTM_JOURS = 30
+VISITES_SOURCES_MAX = 200  # nombre de sources distinctes par jour (garde-fou anti-abus)
+VISITE_SOURCE_MAX = 60     # longueur maximale d'une source nettoyée
 
 # E-mails : console en développement, SMTP si EMAIL_HOST est défini.
 if os.environ.get("EMAIL_HOST"):
