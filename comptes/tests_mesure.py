@@ -1,5 +1,6 @@
 """Tests de la mesure d'audience et de l'envoi à Growth Copilot (réseau simulé)."""
 import json
+import time
 from datetime import timedelta
 from unittest import mock
 
@@ -183,7 +184,7 @@ class EnvoiGrowthTests(TestCase):
         staff = creer_membre(email="equipe3@example.com", staff=True)
         self.client.force_login(staff)
         with mock.patch.object(mesure, "_post", return_value=(True, 200, "")), \
-             mock.patch.object(mesure, "envoyer_en_arriere_plan", side_effect=mesure.envoyer_en_attente):
+             mock.patch.object(mesure, "declencher_envoi", side_effect=lambda immediat=False: mesure.envoyer_en_attente()):
             reponse = self.client.post(reverse("comptes:renvoyer_evenement", args=[evenement.pk]))
         self.assertEqual(reponse.status_code, 302)
         evenement.refresh_from_db()
@@ -213,3 +214,106 @@ class SeoCanoniqueTests(TestCase):
         canonique = reponse.context["canonical"]
         self.assertNotIn("utm", canonique)
         self.assertNotIn("page=", canonique)
+
+
+class SanteTests(TestCase):
+    def test_sante_aucune_requete_sql(self):
+        c = self.client_class()
+        with self.assertNumQueries(0):
+            reponse = c.get("/sante/", **NAVIGATEUR)
+        self.assertEqual(reponse.status_code, 200)
+
+    @override_settings(GROWTH_URL="https://growth.example", GROWTH_KEY="cle-test")
+    def test_sante_aucune_requete_sql_avec_growth(self):
+        c = self.client_class()
+        with self.assertNumQueries(0):
+            reponse = c.get("/sante/", **NAVIGATEUR)
+        self.assertEqual(reponse.status_code, 200)
+
+
+class PagesArriveeTests(TestCase):
+    def test_inscription_et_connexion_comptees(self):
+        c1 = self.client_class()
+        c1.get("/inscription/", **NAVIGATEUR)
+        c2 = self.client_class()
+        c2.get("/connexion/", **NAVIGATEUR)
+        self.assertEqual(VisiteJour.objects.count(), 2)
+
+    def test_404_redirection_et_fichiers_non_comptes(self):
+        c = self.client_class()
+        c.get("/page-inexistante/", **NAVIGATEUR)  # 404
+        membre = creer_membre()
+        self.client.force_login(membre)
+        self.client.get("/connexion/", **NAVIGATEUR)  # redirection (déjà connecté)
+        self.client.logout()
+        c = self.client_class()
+        for chemin in ("/robots.txt", "/sitemap.xml", "/sw.js", "/manifest.webmanifest"):
+            c.get(chemin, **NAVIGATEUR)
+        self.assertEqual(VisiteJour.objects.count(), 0)
+
+    def test_deduplication_par_cookie_de_date(self):
+        c = self.client
+        c.get("/", **NAVIGATEUR)
+        c.get("/", **NAVIGATEUR)
+        self.assertEqual(VisiteJour.objects.count(), 1)
+        self.assertEqual(c.cookies[settings.COOKIE_VISITE].value, timezone.localdate().isoformat())
+
+
+class EvenementUniqueTests(TestCase):
+    def test_un_seul_evenement_par_membre_et_par_type_a_vie(self):
+        membre = creer_membre()
+        premier = mesure.enregistrer_evenement(membre, "signup")
+        second = mesure.enregistrer_evenement(membre, "signup")
+        self.assertEqual(EvenementGrowth.objects.count(), 1)
+        self.assertEqual(premier.pk, second.pk)
+        self.assertEqual(premier.event_id, f"signup-{membre.pk}")
+        autre = mesure.enregistrer_evenement(membre, "annonce")
+        self.assertEqual(autre.event_id, f"annonce-{membre.pk}")
+        self.assertEqual(EvenementGrowth.objects.count(), 2)
+
+    def test_staff_jamais_compte(self):
+        staff = creer_membre(staff=True)
+        self.assertIsNone(mesure.enregistrer_evenement(staff, "signup"))
+        self.assertFalse(EvenementGrowth.objects.exists())
+
+
+@override_settings(GROWTH_URL="https://growth.example", GROWTH_KEY="cle-test")
+class DeclenchementTests(TestCase):
+    def setUp(self):
+        super().setUp()
+        mesure._derniere_verification = time.monotonic() + 3600  # pas d'envoi parasite
+
+    def test_envoi_declenche_apres_commit(self):
+        membre = creer_membre()
+        with mock.patch.object(mesure, "_post", return_value=(True, 200, "")) as faux_post:
+            with self.captureOnCommitCallbacks(execute=False):
+                mesure.enregistrer_evenement(membre, "signup")
+            faux_post.assert_not_called()  # tant que la transaction n'est pas validée
+            with self.captureOnCommitCallbacks(execute=True):
+                mesure.enregistrer_evenement(membre, "annonce")
+            faux_post.assert_called()
+
+    def test_declenchement_sans_requete_dans_le_thread_appelant(self):
+        membre = creer_membre()
+        mesure.enregistrer_evenement(membre, "signup")
+        mesure._derniere_verification = 0.0  # limiteur arrivé à terme
+        with mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
+            with self.assertNumQueries(0):
+                mesure.declencher_envoi()
+            for _ in range(100):
+                evenement = EvenementGrowth.objects.get()
+                if evenement.statut == EvenementGrowth.ENVOYE:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(EvenementGrowth.objects.get().statut, EvenementGrowth.ENVOYE)
+
+    def test_limiteur_une_verification_par_5_minutes_par_processus(self):
+        with mock.patch.object(mesure.threading, "Thread") as faux_thread:
+            mesure._derniere_verification = 0.0
+            mesure.declencher_envoi()
+            premier = mesure._derniere_verification
+            mesure.declencher_envoi()  # dans l'intervalle : rien ne part
+            self.assertEqual(mesure._derniere_verification, premier)
+            self.assertEqual(faux_thread.call_count, 1)
+            mesure.declencher_envoi(immediat=True)  # après un enregistrement : ça part
+            self.assertEqual(faux_thread.call_count, 2)
