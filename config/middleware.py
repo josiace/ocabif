@@ -2,7 +2,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from comptes.mesure import (
-    COOKIE_UTM, COOKIE_UTM_JOURS, ROBOTS_UA, domaine_referent, nettoyer_source,
+    COOKIE_UTM, COOKIE_UTM_JOURS, ROBOTS_UA, nettoyer_source,
     source_de_visite, visites_exclues, envoyer_en_arriere_plan,
 )
 from comptes.models import VisiteJour
@@ -114,4 +114,4 @@ class MesureMiddleware:
 
 
 def _referent(request):  # conservé pour lisibilité des tests
-    return domaine_referent(request.META.get("HTTP_REFERER", ""))
+    return(request.META.get("HTTP_REFERER", ""))

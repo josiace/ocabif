@@ -60,8 +60,9 @@ def visites_exclues(request):
         return True
     if chemin.startswith(tuple(settings.NOINDEX_PREFIXES)) and not chemin.startswith("/je-cherche/"):
         return True
-    if chemin.startswith(tuple(getattr(settings, "STATIC_URL", "/static/"), getattr(settings, "MEDIA_URL", "/media/"))):
-        return True
+    for prefixe in (settings.STATIC_URL, settings.MEDIA_URL):
+        if prefixe and chemin.startswith("/" + prefixe.lstrip("/")):
+            return True
     agent = request.META.get("HTTP_USER_AGENT", "")
     if ROBOTS_UA.search(agent):
         return True
