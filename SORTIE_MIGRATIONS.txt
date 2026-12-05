@@ -1,3 +1,1 @@
-Migrations for 'comptes':
-  comptes/migrations/0008_alter_evenementgrowth_utilisateur.py
-    ~ Alter field utilisateur on evenementgrowth
+No changes detected
