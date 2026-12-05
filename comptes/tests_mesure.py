@@ -283,6 +283,11 @@ class DeclenchementTests(TestCase):
     def setUp(self):
         super().setUp()
         mesure._derniere_verification = time.monotonic() + 3600  # pas d'envoi parasite
+        # le thread d'arrière-plan d'un test précédent peut encore tenir le verrou
+        for _ in range(200):
+            if not mesure._verrou_envoi.locked():
+                break
+            time.sleep(0.05)
 
     @staticmethod
     def _thread_synchrone():
