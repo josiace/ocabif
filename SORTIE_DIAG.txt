@@ -1,62 +1,10 @@
 Creating test database for alias 'default'...
 ../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/runner/work/ocabif/ocabif/staticfiles/
   mw_instance = middleware(adapted_handler)
-...........................................................................Exception in thread Thread-1 (travail):
+............................................................................FFException in thread Thread-1 (travail):
 Traceback (most recent call last):
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
     return self.cursor.execute(sql, params)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
-    return super().execute(query, params)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-sqlite3.OperationalError: database table is locked: comptes_evenementgrowth
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
-    self.run()
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1012, in run
-    self._target(*self._args, **self._kwargs)
-  File "/home/runner/work/ocabif/ocabif/comptes/mesure.py", line 213, in travail
-    if immediat or a_envoyer():
-                   ^^^^^^^^^^^
-  File "/home/runner/work/ocabif/ocabif/comptes/mesure.py", line 159, in a_envoyer
-    return EvenementGrowth.objects.filter(statut=EvenementGrowth.EN_ATTENTE).exists() or (
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/query.py", line 1483, in exists
-    return self.query.has_results(using=self.db)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/query.py", line 686, in has_results
-    return compiler.has_results()
-           ^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1616, in has_results
-    return bool(self.execute_sql(SINGLE))
-                ^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1648, in execute_sql
-    cursor.execute(sql, params)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
-    return self._execute_with_wrappers(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
-    return executor(sql, params, many, context)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
-    with self.db.wrap_database_errors:
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/utils.py", line 94, in __exit__
-    raise dj_exc_value.with_traceback(traceback) from exc_value
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
-    return self.cursor.execute(sql, params)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
-    return super().execute(query, params)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-django.db.utils.OperationalError: database table is locked: comptes_evenementgrowth
-FException in thread Thread-2 (travail):
-Traceback (most recent call last):
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
-F    return self.cursor.execute(sql, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
     return super().execute(query, params)
@@ -81,7 +29,7 @@ Traceback (most recent call last):
     self._result_cache = list(self._iterable_class(self))
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/query.py", line 131, in __iter__
-    results = compiler.execute_sql(
+.    results = compiler.execute_sql(
               ^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1648, in execute_sql
     cursor.execute(sql, params)
@@ -89,7 +37,7 @@ Traceback (most recent call last):
     return self._execute_with_wrappers(
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
-F    return executor(sql, params, many, context)
+    return executor(sql, params, many, context)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
     with self.db.wrap_database_errors:
@@ -103,23 +51,12 @@ F    return executor(sql, params, many, context)
     return super().execute(query, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 django.db.utils.OperationalError: database table is locked: comptes_evenementgrowth
-............F....................................F..........................................................................
-======================================================================
-FAIL: test_declenchement_sans_requete_dans_le_thread_appelant (comptes.tests_mesure.DeclenchementTests.test_declenchement_sans_requete_dans_le_thread_appelant)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 308, in test_declenchement_sans_requete_dans_le_thread_appelant
-    self.assertEqual(EvenementGrowth.objects.get().statut, EvenementGrowth.ENVOYE)
-AssertionError: 'en_attente' != 'envoye'
-- en_attente
-+ envoye
-
-
+................................................F..........................................................................
 ======================================================================
 FAIL: test_envoi_declenche_apres_commit (comptes.tests_mesure.DeclenchementTests.test_envoi_declenche_apres_commit)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 294, in test_envoi_declenche_apres_commit
+  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 305, in test_envoi_declenche_apres_commit
     faux_post.assert_called()
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/mock.py", line 918, in assert_called
     raise AssertionError(msg)
@@ -129,17 +66,9 @@ AssertionError: Expected '_post' to have been called.
 FAIL: test_limiteur_une_verification_par_5_minutes_par_processus (comptes.tests_mesure.DeclenchementTests.test_limiteur_une_verification_par_5_minutes_par_processus)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 319, in test_limiteur_une_verification_par_5_minutes_par_processus
-    self.assertEqual(faux_thread.call_count, 2)
-AssertionError: 1 != 2
-
-======================================================================
-FAIL: test_inscription_et_connexion_comptees (comptes.tests_mesure.PagesArriveeTests.test_inscription_et_connexion_comptees)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 240, in test_inscription_et_connexion_comptees
-    self.assertEqual(VisiteJour.objects.count(), 2)
-AssertionError: 1 != 2
+  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 322, in test_limiteur_une_verification_par_5_minutes_par_processus
+    self.assertEqual(faux_thread.call_count, 1)
+AssertionError: 0 != 1
 
 ======================================================================
 FAIL: test_accueil_neufs_et_doccasion (comptes.tests_seo.SeoTextesTests.test_accueil_neufs_et_doccasion)
@@ -150,9 +79,9 @@ Traceback (most recent call last):
 AssertionError: "neufs et d'occasion" not found in "Livres, matériel de médecine, téléphones, vêtements : petites annonces neuves et d'occasion entre étudiants au Mali. Gratuit, sûr, local."
 
 ----------------------------------------------------------------------
-Ran 204 tests in 8.945s
+Ran 204 tests in 4.229s
 
-FAILED (failures=5)
+FAILED (failures=3)
 Destroying test database for alias 'default'...
 Found 204 test(s).
 System check identified no issues (0 silenced).
