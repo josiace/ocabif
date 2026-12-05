@@ -1,10 +1,10 @@
 Creating test database for alias 'default'...
 ../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/runner/work/ocabif/ocabif/staticfiles/
   mw_instance = middleware(adapted_handler)
-............................................................................FFException in thread Thread-1 (travail):
+............................................................................FException in thread Thread-1 (travail):
 Traceback (most recent call last):
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
-    return self.cursor.execute(sql, params)
+F    return self.cursor.execute(sql, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
     return super().execute(query, params)
@@ -29,7 +29,7 @@ Traceback (most recent call last):
     self._result_cache = list(self._iterable_class(self))
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/query.py", line 131, in __iter__
-.    results = compiler.execute_sql(
+    results = compiler.execute_sql(
               ^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1648, in execute_sql
     cursor.execute(sql, params)
@@ -51,12 +51,12 @@ Traceback (most recent call last):
     return super().execute(query, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 django.db.utils.OperationalError: database table is locked: comptes_evenementgrowth
-................................................F..........................................................................
+.................................................F..........................................................................
 ======================================================================
 FAIL: test_envoi_declenche_apres_commit (comptes.tests_mesure.DeclenchementTests.test_envoi_declenche_apres_commit)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 305, in test_envoi_declenche_apres_commit
+  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 310, in test_envoi_declenche_apres_commit
     faux_post.assert_called()
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/mock.py", line 918, in assert_called
     raise AssertionError(msg)
@@ -66,7 +66,7 @@ AssertionError: Expected '_post' to have been called.
 FAIL: test_limiteur_une_verification_par_5_minutes_par_processus (comptes.tests_mesure.DeclenchementTests.test_limiteur_une_verification_par_5_minutes_par_processus)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 322, in test_limiteur_une_verification_par_5_minutes_par_processus
+  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 327, in test_limiteur_une_verification_par_5_minutes_par_processus
     self.assertEqual(faux_thread.call_count, 1)
 AssertionError: 0 != 1
 
@@ -79,7 +79,7 @@ Traceback (most recent call last):
 AssertionError: "neufs et d'occasion" not found in "Livres, matériel de médecine, téléphones, vêtements : petites annonces neuves et d'occasion entre étudiants au Mali. Gratuit, sûr, local."
 
 ----------------------------------------------------------------------
-Ran 204 tests in 4.229s
+Ran 204 tests in 5.624s
 
 FAILED (failures=3)
 Destroying test database for alias 'default'...
