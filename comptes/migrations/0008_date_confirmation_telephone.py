@@ -26,7 +26,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="profil",
             name="date_confirmation_telephone",
-            field=models.DateTimeField(blank=True, null=True, verbose_name="date de confirmation du téléphone"),
+            field=models.DateTimeField(blank=True, help_text="Renseignée à toute confirmation du téléphone (message, code de secours, administration).", null=True, verbose_name="date de confirmation du téléphone"),
         ),
         migrations.RunPython(reprise_anciennes, migrations.RunPython.noop),
     ]
