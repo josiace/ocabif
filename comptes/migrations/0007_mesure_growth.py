@@ -1,5 +1,6 @@
 from django.db import migrations, models
 import django.db.models.deletion
+from django.conf import settings
 import django.utils.timezone
 
 
@@ -7,6 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("comptes", "0006_verification_provisoire"),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
@@ -55,7 +57,7 @@ class Migration(migrations.Migration):
                 ("prochaine_tentative", models.DateTimeField(blank=True, null=True)),
                 ("cree_le", models.DateTimeField(auto_now_add=True)),
                 ("envoye_le", models.DateTimeField(blank=True, null=True)),
-                ("utilisateur", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="evenements_growth", to="comptes.user")),
+                ("utilisateur", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="evenements_growth", to=settings.AUTH_USER_MODEL)),
             ],
             options={
                 "verbose_name": "événement Growth Copilot",
