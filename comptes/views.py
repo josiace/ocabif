@@ -95,7 +95,9 @@ def verification(request):
                     profil.telephone_verifie = True
                     profil.telephone_refuse = False
                     profil.motif_refus_telephone = ""
-                    profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone"])
+                    if profil.date_confirmation_telephone is None:
+                        profil.date_confirmation_telephone = timezone.now()
+                    profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone", "date_confirmation_telephone"])
                     # Confirmation par code de secours : on clôture demandes et codes en attente
                     # pour qu'aucun traitement d'équipe n'agisse ensuite sur un profil confirmé.
                     CodeVerification.objects.filter(utilisateur=request.user, utilise=False).update(utilise=True, code_chiffre="")

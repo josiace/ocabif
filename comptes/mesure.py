@@ -56,24 +56,6 @@ def source_de_visite(request, maximum):
     return "direct"
 
 
-def visites_exclues(request):
-    """Robots, aperçus de liens, staff, /sante/, fichiers statiques et aperçus d'images."""
-    chemin = request.path_info
-    if chemin.startswith(("/sante/", "/interdit/", "/robots.txt", "/favicon", "/aper")):
-        return True
-    if chemin.startswith(tuple(settings.NOINDEX_PREFIXES)) and not chemin.startswith("/je-cherche/"):
-        return True
-    for prefixe in (settings.STATIC_URL, settings.MEDIA_URL):
-        if prefixe and chemin.startswith("/" + prefixe.lstrip("/")):
-            return True
-    agent = request.META.get("HTTP_USER_AGENT", "")
-    if ROBOTS_UA.search(agent):
-        return True
-    if getattr(request, "user", None) is not None and request.user.is_staff:
-        return True
-    return False
-
-
 def attribution_du_cookie(request):
     """Lit le cookie d'attribution (source, contenu, campagne) s'il a moins de 30 jours."""
     brut = request.COOKIES.get(COOKIE_UTM, "")
