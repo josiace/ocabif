@@ -292,3 +292,14 @@ body:has(.hors-ligne) { padding-bottom: 0; }
 .code-verif { display: inline-block; margin: .3rem 0 .8rem; padding: .5rem 1rem; border-radius: 12px; background: var(--or-doux); color: var(--indigo-2); font: 800 1.6rem/1.2 var(--titre); letter-spacing: .06em; user-select: all; }
 .canaux { flex-wrap: wrap; }
 @media (prefers-color-scheme: dark) { .code-verif { color: var(--or); } }
+
+/* ───────── Gestion : mobile d'abord (390 px) ───────── */
+.gestion .tuiles { grid-template-columns: 1fr; }
+.gestion figure { margin: 0; }
+.gestion table { display: block; max-width: 100%; overflow-x: auto; }
+.gestion .activite svg { color: var(--indigo-2); display: block; width: 100%; }
+@media (prefers-color-scheme: dark) { .gestion .activite svg { color: #b3baff; } }
+@media (min-width: 720px) {
+  .gestion .tuiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .gestion table { display: table; overflow-x: visible; }
+}

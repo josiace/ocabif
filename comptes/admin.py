@@ -18,9 +18,16 @@ class ProfilAdmin(admin.ModelAdmin):
         for profil in queryset:
             profil.statut_verification = Profil.VERIFIE
             profil.date_validation = timezone.now()
+            if profil.telephone_verifie and profil.date_confirmation_telephone is None:
+                profil.date_confirmation_telephone = profil.date_validation
             profil.supprimer_carte()
             profil.save()
         self.message_user(request, f"{queryset.count()} profil(s) validé(s).", messages.SUCCESS)
+
+    def save_model(self, request, obj, form, change):
+        if "telephone_verifie" in form.changed_data and obj.telephone_verifie and obj.date_confirmation_telephone is None:
+            obj.date_confirmation_telephone = timezone.now()
+        super().save_model(request, obj, form, change)
 
     @admin.action(description="Suspendre le compte (annonces mises en pause)")
     def suspendre(self, request, queryset):

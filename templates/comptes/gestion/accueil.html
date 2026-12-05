@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load l10n %}
+{% block bodyclass %}gestion{% endblock %}
 {% block content %}
 <h1>Gestion</h1>
 <section class="tuiles">
@@ -13,19 +15,91 @@
   <div class="tuile"><strong>{{ nb_ventes }}</strong><span>ventes confirmées</span></div>
 </section>
 
-<section aria-labelledby="titre-courbes">
+<section aria-labelledby="titre-courbes" class="activite">
   <h2 id="titre-courbes">Activité des {{ courbes.jours }} derniers jours</h2>
-  <p class="discret">Du {{ courbes.debut|date:"j N Y" }} à aujourd'hui, par jour.</p>
+  <p class="discret">Du {{ courbes.debut|date:"j N Y" }} au {{ courbes.fin|date:"j N Y" }}, par jour.</p>
   <div class="tuiles">
     {% for serie in courbes.series %}
     <figure class="tuile">
       <strong>{{ serie.total }}</strong><span>{{ serie.libelle }}</span>
-      <svg viewBox="0 0 300 80" width="100%" height="80" role="img" aria-label="{{ serie.libelle }} : {{ serie.total }} sur {{ courbes.jours }} jours" preserveAspectRatio="none">
-        <polyline fill="none" stroke="currentColor" stroke-width="2" points="{{ serie.points }}" />
+      {% if serie.vide %}
+      <p class="discret">Aucune activité sur la période.</p>
+      {% else %}
+      <svg viewBox="0 0 300 80" width="100%" height="80" role="img" aria-label="{{ serie.libelle }} : {{ serie.total }} au total, {{ serie.maximum }} maximum en un jour" preserveAspectRatio="none">
+        {% for b in serie.barres %}<rect x="{{ b.x|unlocalize }}" y="{{ b.y|unlocalize }}" width="6" height="{{ b.h|unlocalize }}" fill="currentColor" />{% endfor %}
       </svg>
+      <p class="discret">Maximum en un jour : {{ serie.maximum }}</p>
+      {% endif %}
     </figure>
     {% endfor %}
   </div>
 </section>
+
+<section aria-labelledby="titre-mesure">
+  <h2 id="titre-mesure">Mesure d'audience (30 derniers jours)</h2>
+  <p class="discret">Visites agrégées par jour et par source. Aucune donnée personnelle n'est enregistrée.</p>
+  {% if visites %}
+  <table>
+    <caption class="discret">Visites par source</caption>
+    <thead><tr><th scope="col">Source</th><th scope="col">Visites</th></tr></thead>
+    <tbody>
+      {% for v in visites %}<tr><td>{{ v.source }}</td><td>{{ v.total }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="discret">Total affiché : {{ total_visites }} visites (10 premières sources).</p>
+  {% else %}
+  <p class="discret">Aucune visite enregistrée sur la période.</p>
+  {% endif %}
+
+  <h3>Inscriptions par source</h3>
+  {% if inscriptions_source %}
+  <table>
+    <thead><tr><th scope="col">Source</th><th scope="col">Inscriptions</th></tr></thead>
+    <tbody>
+      {% for i in inscriptions_source %}<tr><td>{{ i.source_inscription|default:"direct" }}</td><td>{{ i.total }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="discret">Aucune inscription sur la période.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="titre-growth">
+  <h2 id="titre-growth">Growth Copilot</h2>
+  {% if growth_configure %}
+  <p class="discret">Connexion configurée via les variables d'environnement.</p>
+  <form method="post" action="{% url 'comptes:tester_connexion' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-secondaire">Tester la connexion</button>
+  </form>
+  {% else %}
+  <p class="discret">Non configuré : définissez GROWTH_URL et GROWTH_KEY pour activer l'envoi des conversions.</p>
+  {% endif %}
+
+  {% if evenements %}
+  <table>
+    <caption class="discret">Événements en attente ou en échec</caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">Statut</th><th scope="col">Tentatives</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+      {% for e in evenements %}
+      <tr>
+        <td>{{ e.kind }}</td>
+        <td>{{ e.get_statut_display }}{% if e.derniere_erreur %} <span class="discret">({{ e.derniere_erreur|truncatechars:60 }})</span>{% endif %}</td>
+        <td>{{ e.tentatives }}</td>
+        <td>
+          <form method="post" action="{% url 'comptes:renvoyer_evenement' e.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondaire">Renvoyer</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="discret">Aucun événement en attente ni en échec.</p>
+  {% endif %}
+</section>
+
 <p><a class="btn btn-secondaire" href="{% url 'admin:index' %}">Administration complète</a></p>
 {% endblock %}
