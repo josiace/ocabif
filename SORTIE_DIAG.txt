@@ -1,7 +1,7 @@
 Creating test database for alias 'default'...
 ../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/runner/work/ocabif/ocabif/staticfiles/
   mw_instance = middleware(adapted_handler)
-............................................................................FException in thread Thread-1 (travail):
+............................................................................Exception in thread Thread-1 (travail):
 Traceback (most recent call last):
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
 F    return self.cursor.execute(sql, params)
@@ -13,9 +13,9 @@ sqlite3.OperationalError: database table is locked: comptes_evenementgrowth
 
 The above exception was the direct cause of the following exception:
 
-Traceback (most recent call last):
+FTraceback (most recent call last):
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
-    self.run()
+.....    self.run()
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1012, in run
     self._target(*self._args, **self._kwargs)
   File "/home/runner/work/ocabif/ocabif/comptes/mesure.py", line 214, in travail
@@ -51,7 +51,7 @@ Traceback (most recent call last):
     return super().execute(query, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 django.db.utils.OperationalError: database table is locked: comptes_evenementgrowth
-.................................................F..........................................................................
+.......................................................................................................................
 ======================================================================
 FAIL: test_envoi_declenche_apres_commit (comptes.tests_mesure.DeclenchementTests.test_envoi_declenche_apres_commit)
 ----------------------------------------------------------------------
@@ -70,18 +70,10 @@ Traceback (most recent call last):
     self.assertEqual(faux_thread.call_count, 1)
 AssertionError: 0 != 1
 
-======================================================================
-FAIL: test_accueil_neufs_et_doccasion (comptes.tests_seo.SeoTextesTests.test_accueil_neufs_et_doccasion)
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_seo.py", line 13, in test_accueil_neufs_et_doccasion
-    self.assertIn("neufs et d'occasion", reponse.context["meta_description"])
-AssertionError: "neufs et d'occasion" not found in "Livres, matériel de médecine, téléphones, vêtements : petites annonces neuves et d'occasion entre étudiants au Mali. Gratuit, sûr, local."
+Ran 204 tests in 4.441s
 
-----------------------------------------------------------------------
-Ran 204 tests in 5.624s
-
-FAILED (failures=3)
+FAILED (failures=2)
 Destroying test database for alias 'default'...
 Found 204 test(s).
 System check identified no issues (0 silenced).
