@@ -226,3 +226,30 @@ class SuspensionTests(TestCase):
         r = self.client.post(reverse("messagerie:demarrer", args=[annonce.pk]), {"texte": "Bonjour"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(annonce.conversations.count(), 0)
+
+
+class AccesEquipeTests(TestCase):
+    """Boutons Gestion et Administration visibles uniquement du staff."""
+
+    def test_staff_voit_gestion_et_administration(self):
+        from .testutils import creer_membre
+
+        staff = creer_membre(email="equipe-lien@example.com", staff=True)
+        self.client.force_login(staff)
+        r = self.client.get(reverse("comptes:mon_compte"))
+        self.assertEqual(r.status_code, 200)
+        texte = r.content.decode()
+        self.assertIn('href="/gestion/"', texte)
+        self.assertIn('href="/admin/"', texte)
+        self.assertIn(">Gestion</span></a>", texte)  # onglet mobile
+
+    def test_membre_ne_voit_rien(self):
+        from .testutils import creer_membre
+
+        membre = creer_membre(email="membre-lien@example.com")
+        self.client.force_login(membre)
+        r = self.client.get(reverse("comptes:mon_compte"))
+        self.assertEqual(r.status_code, 200)
+        texte = r.content.decode()
+        self.assertNotIn('href="/gestion/"', texte)
+        self.assertNotIn('href="/admin/"', texte)
