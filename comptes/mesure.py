@@ -2,12 +2,15 @@
 import json
 import re
 import threading
-import uuid
+import time
 from datetime import date as date_cls
 from datetime import timedelta
 from urllib.parse import urlparse
 from urllib import request as urlrequest
 from urllib.error import HTTPError, URLError
+
+from django.db import connections
+from django.db.transaction import on_commit
 
 from django.conf import settings
 from django.utils import timezone
@@ -107,13 +110,25 @@ def config_ok():
 
 
 def enregistrer_evenement(utilisateur, kind):
-    """Met l'événement en file : jamais d'appel réseau pendant la requête de l'utilisateur."""
+    """Met l'événement en file, un seul de chaque type par membre, à vie.
+
+    event_id déterministe (« signup-<id> », « annonce-<id> ») : get_or_create garantit
+    l'unicité. Le staff n'est jamais compté. L'envoi est déclenché après l'enregistrement
+    (transaction.on_commit) : jamais d'appel réseau ni de requête pendant la requête.
+    """
+    if getattr(utilisateur, "is_staff", False):
+        return None
     profil = getattr(utilisateur, "profil", None)
     code = (profil.contenu_inscription if profil else "")[:60]
-    return EvenementGrowth.objects.create(
-        kind=kind[:20], code=code, event_id=uuid.uuid4().hex,
-        utilisateur=utilisateur, prochaine_tentative=timezone.now(),
+    evenement, _ = EvenementGrowth.objects.get_or_create(
+        event_id=f"{kind}-{utilisateur.pk}",
+        defaults={
+            "kind": kind[:20], "code": code, "utilisateur": utilisateur,
+            "prochaine_tentative": timezone.now(),
+        },
     )
+    on_commit(lambda: declencher_envoi(immediat=True))
+    return evenement
 
 
 def _post(url, charge, delai_s):
@@ -190,17 +205,34 @@ def envoyer_en_attente(limite=10):
     return (envois, echecs)
 
 
-def envoyer_en_arriere_plan():
-    """Déclenche l'envoi dans un thread (daemon) : la requête de l'utilisateur n'attend jamais."""
-    if not config_ok() or not a_envoyer():
+_derniere_verification = 0.0  # epoch : une vérification de la file au plus toutes les 5 min par processus
+INTERVALLE_VERIFICATION_S = 5 * 60
+
+
+def declencher_envoi(immediat=False):
+    """Déclenche la vérification de la file dans un thread (daemon), sans jamais bloquer.
+
+    La requête de l'utilisateur n'interroge jamais la base pour cela : après un
+    enregistrement (immediat=True, via transaction.on_commit) l'envoi part sans condition ;
+    sinon, au plus une vérification toutes les 5 minutes par processus. La connexion à la
+    base ouverte par le thread est fermée à la fin de celui-ci.
+    """
+    global _derniere_verification
+    if not config_ok():
         return
+    maintenant = time.monotonic()
+    if not immediat and maintenant - _derniere_verification < INTERVALLE_VERIFICATION_S:
+        return
+    _derniere_verification = maintenant
     if not _verrou_envoi.acquire(blocking=False):
         return  # un envoi est déjà en cours
     def travail():
         try:
-            envoyer_en_attente()
+            if immediat or a_envoyer():
+                envoyer_en_attente()
         finally:
             _verrou_envoi.release()
+            connections.close_all()  # le thread ne garde aucune connexion ouverte
     threading.Thread(target=travail, daemon=True).start()
 
 
