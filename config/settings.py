@@ -30,7 +30,7 @@ SITE_NAME = "Ocabif"
 SITE_URL = os.environ.get(
     "SITE_URL", f"https://{RENDER_HOST}" if RENDER_HOST else "http://localhost:8000"
 ).rstrip("/")
-SITE_TAGLINE = "Achetez et vendez entre étudiants vérifiés au Mali"
+SITE_TAGLINE = "Achetez et vendez neufs et d'occasion entre étudiants au Mali"
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@ocabif.example")
 
 INSTALLED_APPS = [
@@ -210,6 +210,7 @@ GROWTH_URL = os.environ.get("GROWTH_URL", "").rstrip("/")
 GROWTH_KEY = os.environ.get("GROWTH_KEY", "")
 GROWTH_DELAI_S = 70  # délai d'attente HTTP de l'envoi (jamais bloquant : envoi en arrière-plan)
 COOKIE_UTM = "ocutm"  # cookie interne d'attribution (30 jours), sans donnée personnelle
+COOKIE_VISITE = "ocv"  # cookie de date : une visite par navigateur et par jour
 COOKIE_UTM_JOURS = 30
 VISITES_SOURCES_MAX = 200  # nombre de sources distinctes par jour (garde-fou anti-abus)
 VISITE_SOURCE_MAX = 60     # longueur maximale d'une source nettoyée
