@@ -74,7 +74,7 @@ class MesureMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        if request.method == "GET":
+        if request.method == "GET" and not request.path_info.startswith(self.EXCLUES_CHEMINS):
             try:
                 self._attribution(request, response)
                 self._visite(request, response)
@@ -104,9 +104,6 @@ class MesureMiddleware:
     def _visite(self, request, response):
         # Page réelle uniquement : 200 en HTML (exclut 404, redirections, fichiers).
         if response.status_code != 200 or not response.get("Content-Type", "").startswith("text/html"):
-            return
-        chemin = request.path_info
-        if chemin.startswith(self.EXCLUES_CHEMINS):
             return
         agent = request.META.get("HTTP_USER_AGENT", "")
         if ROBOTS_UA.search(agent):

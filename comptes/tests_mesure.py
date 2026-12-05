@@ -230,6 +230,17 @@ class SanteTests(TestCase):
             reponse = c.get("/sante/", **NAVIGATEUR)
         self.assertEqual(reponse.status_code, 200)
 
+    @override_settings(GROWTH_URL="https://growth.example", GROWTH_KEY="cle-test")
+    def test_sante_ne_declenche_aucun_envoi_ni_thread(self):
+        c = self.client_class()
+        with mock.patch.object(mesure.threading, "Thread", side_effect=AssertionError("thread")), \
+             mock.patch.object(mesure, "a_envoyer", side_effect=AssertionError("base")), \
+             mock.patch.object(mesure, "_post", side_effect=AssertionError("reseau")):
+            reponse = c.get("/sante/", **NAVIGATEUR)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotIn(settings.COOKIE_VISITE, reponse.cookies)
+        self.assertNotIn(settings.COOKIE_UTM, reponse.cookies)
+
 
 class PagesArriveeTests(TestCase):
     def test_inscription_et_connexion_comptees(self):
