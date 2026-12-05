@@ -6,3 +6,4 @@ private/
 staticfiles/
 .env
 .venv/
+apk/build/
