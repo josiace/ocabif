@@ -1,3 +1,1 @@
-Migrations for 'comptes':
-  comptes/migrations/0009_alter_profil_date_confirmation_telephone.py
-    ~ Alter field date_confirmation_telephone on profil
+No changes detected
