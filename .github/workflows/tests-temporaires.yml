@@ -20,7 +20,7 @@ jobs:
       - name: makemigrations --check
         run: |
           set -o pipefail
-          python manage.py makemigrations --check --dry-run && echo "No changes detected" 2>&1 | tee SORTIE_MIGRATIONS.txt
+          { python manage.py makemigrations --check --dry-run && echo "No changes detected"; } 2>&1 | tee SORTIE_MIGRATIONS.txt
       - name: Tests
         run: |
           set -o pipefail
