@@ -1,35 +1,41 @@
-"""Tests des courbes statistiques de la page Gestion (réservé au staff)."""
+"""Tests des barres d'activité de la page Gestion (réservé au staff)."""
 from datetime import timedelta
 
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from comptes.models import DemandeVerification
-from comptes.statistiques import courbes_30_jours
+from comptes.models import Profil
+from comptes.statistiques import activite_30_jours
 from comptes.testutils import creer_annonce, creer_membre
 
 
-class Courbes30JoursTests(TestCase):
-    def test_structure_des_series(self):
-        courbes = courbes_30_jours()
-        self.assertEqual(courbes["jours"], 30)
-        self.assertEqual(len(courbes["series"]), 4)
-        for serie in courbes["series"]:
+class Activite30JoursTests(TestCase):
+    def test_structure_des_series_et_barres(self):
+        activite = activite_30_jours()
+        self.assertEqual(activite["jours"], 30)
+        self.assertEqual(len(activite["series"]), 4)
+        self.assertIsNotNone(activite["debut"])
+        self.assertEqual(activite["fin"], timezone.localdate())
+        for serie in activite["series"]:
             self.assertEqual(len(serie["valeurs"]), 30)
+            self.assertEqual(len(serie["barres"]), 30)
             self.assertEqual(serie["total"], sum(serie["valeurs"]))
-            self.assertIn(",", serie["points"])  # au moins un point SVG
+            self.assertEqual(serie["maximum"], max(serie["valeurs"] + [0]))
+            for rect in serie["barres"]:
+                self.assertIn("x", rect)
+                self.assertIn("y", rect)
+                self.assertIn("h", rect)
 
     def test_compte_les_evenements_du_jour(self):
         membre = creer_membre(email="stats@example.com", verifie=False)
         creer_annonce(membre)
-        DemandeVerification.objects.create(
-            utilisateur=membre, code="OCA-123456", telephone=membre.profil.telephone,
-            statut=DemandeVerification.CONFIRMEE, traite_le=timezone.now(),
-            expire_le=timezone.now() + timedelta(hours=2),
-        )
-        courbes = courbes_30_jours()
-        par_cle = {s["cle"]: s for s in courbes["series"]}
+        profil = membre.profil
+        profil.telephone_verifie = True
+        profil.date_confirmation_telephone = timezone.now()
+        profil.save(update_fields=["telephone_verifie", "date_confirmation_telephone"])
+        activite = activite_30_jours()
+        par_cle = {s["cle"]: s for s in activite["series"]}
         self.assertEqual(par_cle["annonces"]["total"], 1)
         self.assertEqual(par_cle["inscriptions"]["total"], 1)
         self.assertEqual(par_cle["confirmations"]["total"], 1)
@@ -41,36 +47,89 @@ class Courbes30JoursTests(TestCase):
         from annonces.models import Annonce
 
         membre = creer_membre(email="ancien@example.com")
-        Profil_membre = membre.profil
-        from django.db.models import F
-
-        from comptes.models import Profil
-
-        Profil.objects.filter(pk=Profil_membre.pk).update(
+        Profil.objects.filter(pk=membre.profil.pk).update(
             date_inscription=timezone.now() - timedelta(days=45)
         )
         annonce = creer_annonce(membre)
         Annonce.objects.filter(pk=annonce.pk).update(
             date_publication=timezone.now() - timedelta(days=45)
         )
-        courbes = courbes_30_jours()
-        par_cle = {s["cle"]: s for s in courbes["series"]}
+        activite = activite_30_jours()
+        par_cle = {s["cle"]: s for s in activite["series"]}
         self.assertEqual(par_cle["annonces"]["total"], 0)
         self.assertEqual(par_cle["inscriptions"]["total"], 0)
 
+    def test_staff_exclu_des_inscriptions_et_confirmations(self):
+        staff = creer_membre(email="equipe-staff@example.com", staff=True)
+        profil = staff.profil
+        profil.telephone_verifie = True
+        profil.date_confirmation_telephone = timezone.now()
+        profil.save(update_fields=["telephone_verifie", "date_confirmation_telephone"])
+        activite = activite_30_jours()
+        par_cle = {s["cle"]: s for s in activite["series"]}
+        self.assertEqual(par_cle["inscriptions"]["total"], 0)
+        self.assertEqual(par_cle["confirmations"]["total"], 0)
 
-class PageGestionCourbesTests(TestCase):
-    def test_staff_voit_les_courbes(self):
+    def test_serie_vide_marquee_vide(self):
+        activite = activite_30_jours()
+        for serie in activite["series"]:
+            self.assertTrue(serie["vide"])
+            self.assertEqual(serie["total"], 0)
+
+
+class PageGestionActiviteTests(TestCase):
+    def test_staff_voit_les_barres(self):
         staff = creer_membre("staff-stats@example.com", staff=True)
         self.client.force_login(staff)
         r = self.client.get(reverse("comptes:gestion"))
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "30 derniers jours")
         self.assertContains(r, "<svg")
+        self.assertContains(r, "<rect")
         self.assertContains(r, "Annonces publiées")
+
+    def test_serie_vide_affiche_aucune_activite(self):
+        staff = creer_membre("staff-vide@example.com", staff=True)
+        self.client.force_login(staff)
+        r = self.client.get(reverse("comptes:gestion"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Aucune activité")
+
+    def test_dates_debut_et_fin_affichees(self):
+        staff = creer_membre("staff-dates@example.com", staff=True)
+        self.client.force_login(staff)
+        r = self.client.get(reverse("comptes:gestion"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "au ")
 
     def test_non_staff_redirige(self):
         membre = creer_membre("simple-stats@example.com")
         self.client.force_login(membre)
         r = self.client.get(reverse("comptes:gestion"))
         self.assertNotEqual(r.status_code, 200)
+
+
+class DateConfirmationTests(TestCase):
+    def test_date_renseignee_a_la_confirmation_par_lequipe(self):
+        from comptes.models import DemandeVerification
+
+        membre = creer_membre(verifie=False)
+        demande = DemandeVerification.emettre(membre)
+        staff = creer_membre(email="equipe-date@example.com", staff=True)
+        demande.confirmer(staff)
+        profil = Profil.objects.get(pk=membre.profil.pk)
+        self.assertIsNotNone(profil.date_confirmation_telephone)
+
+    def test_admin_valider_renseigne_la_date(self):
+        from django.contrib import admin as dj_admin
+
+        staff_user = creer_membre(email="admin-date@example.com", staff=True)
+        membre = creer_membre()
+        profil = membre.profil
+        profil.telephone_verifie = True
+        profil.save(update_fields=["telephone_verifie"])
+        modele_admin = dj_admin.site._registry[Profil]
+        requete = type("Requete", (), {"user": staff_user, "message_user": lambda *a, **k: None})()
+        modele_admin.valider(requete, Profil.objects.filter(pk=profil.pk))
+        profil.refresh_from_db()
+        self.assertIsNotNone(profil.date_confirmation_telephone)
