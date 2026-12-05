@@ -48,5 +48,5 @@
 
 <form class="en-ligne" action="{% url 'comptes:deconnexion' %}" method="post" data-vider-cache>{% csrf_token %}<button class="btn btn-clair btn-petit" type="submit">Se déconnecter</button></form>
 
-<p class="discret">Compte : {{ user.email }} · {{ profil.telephone }} · {{ profil.get_faculte_display }}</p>
+<p class="discret">Compte : {{ user.email }} · {{ profil.telephone }} · {{ profil.filiere_affichee }}{% if profil.lieu_affiche %} · {{ profil.lieu_affiche }}{% endif %}</p>
 {% endblock %}

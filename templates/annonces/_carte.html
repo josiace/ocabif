@@ -10,7 +10,7 @@
       {% elif annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}
     </div>
     <div class="carte-corps">
-      <p class="carte-prix">{{ annonce.prix|prix_html }}</p>
+      <p class="carte-prix">{% prix_local annonce.prix %}</p>
       <h3 class="carte-titre">{{ annonce.titre }}</h3>
       <p class="carte-meta"><span>{{ annonce.get_etat_display }}</span><span>{% icone "map-pin" %}{{ annonce.lieu|default:annonce.ville }}</span></p>
       <p class="carte-vendeur"><span class="avatar" aria-hidden="true">{{ annonce.vendeur.first_name|initiale }}</span>{{ annonce.vendeur.profil.nom_public }}{% if annonce.vendeur.profil.est_verifie %}<span class="verifie" title="Étudiant vérifié">{% icone "badge-check" %}<span class="sr">Étudiant vérifié</span></span>{% endif %}</p>

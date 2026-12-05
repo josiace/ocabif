@@ -1,6 +1,19 @@
 from django.conf import settings
 from django.templatetags.static import static
 
+from annonces.devises import LIBELLES, TAUX
+
+
+def devise(request):
+    """Devise d'affichage du visiteur : cookie de préférence, sinon celle de son pays, sinon FCFA."""
+    code = request.COOKIES.get("ocdevise", "")
+    if code not in TAUX:
+        profil = getattr(getattr(request, "user", None), "profil", None)
+        code = profil.pays.devise if profil is not None and profil.pays_id else "XOF"
+        if code not in TAUX:
+            code = "XOF"
+    return {"devise_visiteur": code, "DEVISES": LIBELLES}
+
 
 def site(request):
     return {

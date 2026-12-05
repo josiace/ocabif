@@ -12,7 +12,19 @@
     </div>
     {% include "partials/champ.html" with champ=form.email %}
     {% include "partials/champ.html" with champ=form.telephone %}
-    {% include "partials/champ.html" with champ=form.faculte %}
+    {% include "partials/champ.html" with champ=form.pays %}
+    {% include "partials/champ.html" with champ=form.ville %}
+    <div class="groupe{% if form.ville_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_ville" hidden>
+      <label for="{{ form.ville_autre.id_for_label }}">{{ form.ville_autre.label }}</label>
+      {{ form.ville_autre }}
+      {% for erreur in form.ville_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </div>
+    {% include "partials/champ.html" with champ=form.filiere %}
+    <div class="groupe{% if form.filiere_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_filiere" hidden>
+      <label for="{{ form.filiere_autre.id_for_label }}">{{ form.filiere_autre.label }}</label>
+      {{ form.filiere_autre }}
+      {% for erreur in form.filiere_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </div>
     {% include "partials/champ.html" with champ=form.password1 %}
     {% include "partials/champ.html" with champ=form.password2 %}
     <div class="groupe{% if form.accepte.errors %} groupe-erreur{% endif %}">

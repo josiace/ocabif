@@ -30,7 +30,7 @@ SITE_NAME = "Ocabif"
 SITE_URL = os.environ.get(
     "SITE_URL", f"https://{RENDER_HOST}" if RENDER_HOST else "http://localhost:8000"
 ).rstrip("/")
-SITE_TAGLINE = "Achetez et vendez neufs et d'occasion entre étudiants au Mali"
+SITE_TAGLINE = "Achetez et vendez neufs et d'occasion entre étudiants du monde"
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@ocabif.example")
 
 INSTALLED_APPS = [
@@ -78,6 +78,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "config.context_processors.site",
+                "config.context_processors.devise",
                 "messagerie.context_processors.non_lus",
             ],
         },

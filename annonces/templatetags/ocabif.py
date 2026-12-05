@@ -80,6 +80,32 @@ def prix_html(valeur):
     return format_html('<span class="prix-n">{}</span> <span class="prix-u">FCFA</span>', f"{n:,}".replace(",", " "))
 
 
+@register.simple_tag(takes_context=True)
+def prix_local(context, valeur):
+    """Prix en FCFA (référence), suivi de « ≈ » dans la devise du visiteur si différente."""
+    from django.utils.html import format_html
+
+    from ..devises import SYMBOLES, convertir
+
+    de_base = prix_html(valeur)
+    if not de_base:
+        return ""
+    try:
+        prix = int(valeur)
+    except (TypeError, ValueError):
+        return de_base
+    if prix <= 0:
+        return de_base
+    devise = context.get("devise_visiteur", "XOF")
+    montant = convertir(prix, devise)
+    if montant is None:
+        return de_base
+    return format_html(
+        '{} <span class="prix-conv">≈ {} {}</span>',
+        de_base, f"{montant:,}".replace(",", " "), SYMBOLES.get(devise, devise),
+    )
+
+
 @register.filter
 def initiale(texte):
     texte = (texte or "").strip()

@@ -13,7 +13,7 @@ from annonces.models import Annonce
 from comptes import mesure
 from comptes.models import DemandeVerification, EvenementGrowth, VisiteJour
 
-from .testutils import creer_annonce, creer_membre, image_test
+from .testutils import creer_annonce, creer_membre, donnees_inscription, image_test
 
 MOT_DE_PASSE = "motdepasse-solide-42"
 NAVIGATEUR = {"HTTP_USER_AGENT": "Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile"}
@@ -74,9 +74,7 @@ class AttributionTests(TestCase):
         for cle, valeur in cookie_utm().items():
             self.client.cookies[cle] = valeur
         reponse = self.client.post(reverse("comptes:inscription"), {
-            "first_name": "Fatou", "last_name": "Traore", "email": "fatou@example.com",
-            "telephone": "70 11 22 33", "faculte": "FMOS",
-            "password1": MOT_DE_PASSE, "password2": MOT_DE_PASSE, "accepte": "on",
+            **donnees_inscription(email="fatou@example.com", telephone="70 11 22 33", password1=MOT_DE_PASSE, password2=MOT_DE_PASSE),
         }, **NAVIGATEUR)
         self.assertEqual(reponse.status_code, 302)
         profil = self.client.session and None  # la session a changé après login
@@ -90,9 +88,7 @@ class AttributionTests(TestCase):
         for cle, valeur in cookie_utm(jours=31).items():
             self.client.cookies[cle] = valeur
         reponse = self.client.post(reverse("comptes:inscription"), {
-            "first_name": "Moussa", "last_name": "Keita", "email": "moussa@example.com",
-            "telephone": "76 44 55 66", "faculte": "FMOS",
-            "password1": MOT_DE_PASSE, "password2": MOT_DE_PASSE, "accepte": "on",
+            **donnees_inscription(email="moussa@example.com", telephone="76 44 55 66", password1=MOT_DE_PASSE, password2=MOT_DE_PASSE),
         }, **NAVIGATEUR)
         self.assertEqual(reponse.status_code, 302)
         from comptes.models import Profil

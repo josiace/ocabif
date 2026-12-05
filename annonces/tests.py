@@ -89,7 +89,7 @@ class SeoTests(TestCase):
         self.assertContains(self.client.get("/annonces/?q=atlas"), 'content="noindex,follow"')
         cat = self.annonce.categorie
         r = self.client.get(cat.get_absolute_url())
-        self.assertContains(r, f"{cat.nom} d&#x27;occasion à Bamako")
+        self.assertContains(r, f"{cat.nom} d&#x27;occasion")
         self.assertContains(r, 'content="index,follow"')
 
     def test_recherche_et_filtres(self):

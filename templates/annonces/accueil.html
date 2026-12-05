@@ -3,8 +3,8 @@
 {% block content %}
 <section class="hero" aria-labelledby="titre-hero">
   <div>
-    <h1 id="titre-hero">Le marché des étudiants de Bamako</h1>
-    <p class="hero-texte">Achetez et vendez des objets neufs et d'occasion : livres, blouses, téléphones et plus encore. Chaque vendeur a un numéro confirmé ; certains sont encore en cours de vérification pendant leurs premières heures.</p>
+    <h1 id="titre-hero">Le marché des étudiants du monde</h1>
+    <p class="hero-texte">Achetez et vendez des objets neufs et d'occasion, où que vous étudiez : livres, blouses, téléphones et plus encore. Les prix sont en FCFA, affichés aussi dans votre devise. Chaque vendeur a un numéro confirmé ; certains sont encore en cours de vérification pendant leurs premières heures.</p>
     <div class="actions">
       <a class="btn btn-accent btn-grand" href="{% url 'annonces:creer' %}">{% icone "plus" %} Vendre un objet</a>
       <a class="btn btn-clair btn-grand" href="{% url 'annonces:liste' %}">Voir les annonces</a>
@@ -21,7 +21,7 @@
     {% for annonce in annonces|slice:":3" %}
     <a class="mini" href="{{ annonce.get_absolute_url }}">
       {% with photo=annonce.couverture %}{% if photo %}<img src="{{ photo.image.url }}" alt="{{ photo.alt }}" loading="eager">{% else %}<span class="sans-photo">Pas de photo</span>{% endif %}{% endwith %}
-      <div><p class="carte-prix">{{ annonce.prix|prix_html }}</p><p class="carte-titre">{{ annonce.titre }}</p></div>
+      <div><p class="carte-prix">{% prix_local annonce.prix %}</p><p class="carte-titre">{{ annonce.titre }}</p></div>
     </a>
     {% endfor %}
   </div>

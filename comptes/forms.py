@@ -8,11 +8,18 @@ from django.db import transaction
 from annonces.images import preparer_image
 
 from .backends import est_bloque
-from .models import FACULTES, Profil, Signalement
+from .models import Filiere, Pays, Profil, Signalement, Ville
 from .phone import normaliser_telephone
 
 User = get_user_model()
 CLASSE = {"class": "champ"}
+AUTRE = "autre"
+
+
+def capitaliser(valeur):
+    """« bamako » → « Bamako » (première lettre seulement, le reste inchangé)."""
+    texte = " ".join((valeur or "").split())
+    return texte[:1].upper() + texte[1:] if texte else texte
 
 
 class InscriptionForm(forms.Form):
@@ -21,12 +28,32 @@ class InscriptionForm(forms.Form):
     email = forms.EmailField(label="E-mail", widget=forms.EmailInput(attrs={**CLASSE, "autocomplete": "email"}))
     telephone = forms.CharField(
         label="Téléphone (WhatsApp ou mobile)",
-        widget=forms.TextInput(attrs={**CLASSE, "inputmode": "tel", "placeholder": "70 12 34 56", "autocomplete": "tel"}),
+        widget=forms.TextInput(attrs={**CLASSE, "inputmode": "tel", "placeholder": "70 12 34 56 ou +33 6 12 34 56 78", "autocomplete": "tel"}),
     )
-    faculte = forms.ChoiceField(label="Faculté / établissement", choices=[("", "Choisir…")] + FACULTES, widget=forms.Select(attrs=CLASSE))
+    pays = forms.ChoiceField(label="Pays de vos études", choices=[("", "Choisir…")], widget=forms.Select(attrs=CLASSE))
+    ville = forms.ChoiceField(
+        label="Ville", choices=[("", "Choisir…")], widget=forms.Select(attrs=CLASSE),
+        help_text="Ville absente de la liste ? Choisissez « Autre » : elle sera proposée aux étudiants suivants.",
+    )
+    ville_autre = forms.CharField(label="Votre ville", max_length=60, required=False, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "address-level2"}))
+    filiere = forms.ChoiceField(
+        label="Filière / établissement", choices=[("", "Choisir…")], widget=forms.Select(attrs=CLASSE),
+        help_text="Filière absente de la liste ? Choisissez « Autre » : elle sera proposée aux étudiants suivants.",
+    )
+    filiere_autre = forms.CharField(label="Votre filière", max_length=80, required=False, widget=forms.TextInput(attrs={**CLASSE}))
     password1 = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "new-password"}))
     password2 = forms.CharField(label="Confirmer le mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "new-password"}))
     accepte = forms.BooleanField(label="J'accepte les conditions d'utilisation et la politique de confidentialité")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["pays"].choices = [("", "Choisir…")] + [(p.code, p.nom) for p in Pays.objects.all()]
+        groupes = [
+            (p.nom, [(str(v.pk), v.nom) for v in p.villes.all()])
+            for p in Pays.objects.prefetch_related("villes")
+        ]
+        self.fields["ville"].choices = [("", "Choisir…")] + [g for g in groupes if g[1]] + [(AUTRE, "Autre (ajouter…)")]
+        self.fields["filiere"].choices = [("", "Choisir…")] + [(str(f.pk), f.nom) for f in Filiere.objects.all()] + [(AUTRE, "Autre (ajouter…)")]
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -50,7 +77,24 @@ class InscriptionForm(forms.Form):
                 validate_password(p1, User(username=data.get("email", ""), email=data.get("email", ""), first_name=data.get("first_name", ""), last_name=data.get("last_name", "")))
             except ValidationError as erreur:
                 self.add_error("password1", erreur)
+        self._resoudre_choix(data, "pays", "ville", "ville_autre", "ville_resolue", "Indiquez le nom de votre ville.", "Choisissez votre ville.")
+        self._resoudre_choix(data, None, "filiere", "filiere_autre", "filiere_resolue", "Indiquez votre filière.", "Choisissez votre filière.")
         return data
+
+    def _resoudre_choix(self, data, champ_pays, champ_liste, champ_autre, cle_resolue, erreur_autre, erreur_vide):
+        """Résout un choix « liste ou Autre » : renvoie ("existante", pk) ou ("nouvelle", nom)."""
+        valeur, saisie = data.get(champ_liste) or "", (data.get(champ_autre) or "").strip()
+        if valeur == AUTRE:
+            if not saisie:
+                self.add_error(champ_autre, erreur_autre)
+            elif not data.get(champ_pays or "x") and champ_pays:
+                self.add_error(champ_liste, "Choisissez d'abord votre pays.")
+            else:
+                data[cle_resolue] = ("nouvelle", capitaliser(saisie))
+        elif valeur:
+            data[cle_resolue] = ("existante", valeur)
+        else:
+            self.add_error(champ_liste, erreur_vide)
 
     @transaction.atomic
     def save(self):
@@ -61,8 +105,18 @@ class InscriptionForm(forms.Form):
         )
         profil = utilisateur.profil  # créé par le signal post_save
         profil.telephone = d["telephone"]
-        profil.faculte = d["faculte"]
-        profil.save(update_fields=["telephone", "faculte"])
+        profil.pays = Pays.objects.get(code=d["pays"])
+        genre, valeur = d["ville_resolue"]
+        if genre == "nouvelle":
+            profil.ville, _ = Ville.objects.get_or_create(pays=profil.pays, nom=valeur)
+        else:
+            profil.ville = Ville.objects.get(pk=valeur)
+        genre, valeur = d["filiere_resolue"]
+        if genre == "nouvelle":
+            profil.filiere, _ = Filiere.objects.get_or_create(nom=valeur)
+        else:
+            profil.filiere = Filiere.objects.get(pk=valeur)
+        profil.save(update_fields=["telephone", "pays", "ville", "filiere"])
         return utilisateur
 
 

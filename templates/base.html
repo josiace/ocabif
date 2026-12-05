@@ -91,6 +91,11 @@
         <a href="{% url 'annonces:confidentialite' %}">Confidentialité</a>
         <a href="mailto:{{ CONTACT_EMAIL }}">Contact</a>
         <button class="lien-bouton" type="button" data-installer hidden>Installer l'application</button>
+        <label class="devise-choix">Devise
+          <select id="choix-devise" aria-label="Devise d'affichage des prix">
+            {% for code, libelle in DEVISES.items %}<option value="{{ code }}"{% if code == devise_visiteur %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+          </select>
+        </label>
       </nav>
       <p class="pied-note">© {% now "Y" %} {{ SITE_NAME }}. {{ SITE_TAGLINE }}.</p>
     </div>

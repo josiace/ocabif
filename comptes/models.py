@@ -30,6 +30,52 @@ FACULTES = [
 ]
 
 
+class Pays(models.Model):
+    """Pays des étudiants : liste de départ, enrichie par l'administration."""
+
+    code = models.CharField("code ISO", max_length=2, unique=True)
+    nom = models.CharField(max_length=60, unique=True)
+    devise = models.CharField("devise (ISO 4217)", max_length=3, default="XOF")
+
+    class Meta:
+        ordering = ["nom"]
+        verbose_name = "pays"
+        verbose_name_plural = "pays"
+
+    def __str__(self):
+        return self.nom
+
+
+class Ville(models.Model):
+    """Villes proposées à l'inscription : celles entrées manuellement deviennent choisirables par tous."""
+
+    pays = models.ForeignKey(Pays, on_delete=models.PROTECT, related_name="villes")
+    nom = models.CharField(max_length=60)
+
+    class Meta:
+        ordering = ["nom"]
+        constraints = [models.UniqueConstraint(fields=["pays", "nom"], name="ville_unique_par_pays")]
+        verbose_name = "ville"
+        verbose_name_plural = "villes"
+
+    def __str__(self):
+        return f"{self.nom} ({self.pays.nom})"
+
+
+class Filiere(models.Model):
+    """Filières / établissements : liste de départ, enrichie par les inscriptions « Autre »."""
+
+    nom = models.CharField(max_length=80, unique=True)
+
+    class Meta:
+        ordering = ["nom"]
+        verbose_name = "filière / établissement"
+        verbose_name_plural = "filières / établissements"
+
+    def __str__(self):
+        return self.nom
+
+
 @deconstructible
 class StockagePrive(Storage):
     """Cartes d'étudiant : jamais accessibles par une URL publique."""
@@ -87,7 +133,10 @@ class Profil(models.Model):
         "publications sans carte", default=0,
         help_text="Total cumulé : supprimer ou vendre une annonce ne redonne pas de place.",
     )
-    faculte = models.CharField("faculté / établissement", max_length=20, choices=FACULTES, blank=True)
+    faculte = models.CharField("faculté / établissement (ancien)", max_length=20, choices=FACULTES, blank=True)
+    pays = models.ForeignKey(Pays, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
+    ville = models.ForeignKey(Ville, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
+    filiere = models.ForeignKey(Filiere, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
     statut_verification = models.CharField(max_length=12, choices=STATUTS, default=INCOMPLET, db_index=True)
     type_verification = models.CharField(max_length=20, default="etudiant")
     carte = models.FileField(upload_to=chemin_carte, storage=StockagePrive(), null=True, blank=True)
@@ -217,6 +266,22 @@ class Profil(models.Model):
         prenom = u.first_name.strip() or "Membre"
         initiale = f" {u.last_name.strip()[0].upper()}." if u.last_name.strip() else ""
         return f"{prenom}{initiale}"
+
+    @property
+    def filiere_affichee(self):
+        """Filière actuelle, ou l'ancienne faculté pour les comptes d'avant l'international."""
+        if self.filiere_id:
+            return self.filiere.nom
+        return self.get_faculte_display() if self.faculte else ""
+
+    @property
+    def lieu_affiche(self):
+        """« Ville, Pays » du profil, ou juste le pays si la ville est inconnue."""
+        if self.ville_id:
+            return f"{self.ville.nom}, {self.ville.pays.nom}"
+        if self.pays_id:
+            return self.pays.nom
+        return ""
 
     def supprimer_carte(self):
         """La photo n'est gardée que le temps de la validation."""

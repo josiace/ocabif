@@ -303,3 +303,8 @@ body:has(.hors-ligne) { padding-bottom: 0; }
   .gestion .tuiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .gestion table { display: table; overflow-x: visible; }
 }
+
+/* ───────── Devise d'affichage (pied de page) ───────── */
+.prix-conv { color: var(--discret); font-size: .85em; white-space: nowrap; }
+.devise-choix { display: inline-flex; align-items: center; gap: .4rem; color: var(--discret); font-size: .9em; }
+.devise-choix select { padding: .3rem .5rem; border-radius: 10px; border: 1px solid var(--bord); background: var(--fond-carte, transparent); color: inherit; }
