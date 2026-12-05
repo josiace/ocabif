@@ -17,16 +17,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install Django Pillow whitenoise dj-database-url cryptography
-      - name: makemigrations (genere, pour diagnostic)
+      - name: makemigrations --check
         run: |
-          python manage.py makemigrations 2>&1 | tee SORTIE_MIGRATIONS.txt
+          set -o pipefail
+          python manage.py makemigrations --check --dry-run && echo "No changes detected" 2>&1 | tee SORTIE_MIGRATIONS.txt
       - name: Tests
         run: |
+          set -o pipefail
           python manage.py test 2>&1 | tee SORTIE_TESTS.txt
       - name: Publier les resultats
         run: |
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
-          git add -A
+          git add SORTIE_MIGRATIONS.txt SORTIE_TESTS.txt
           git commit -m "Resultats CI temporaires" || echo rien
           git push
