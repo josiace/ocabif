@@ -99,6 +99,11 @@ class Profil(models.Model):
     date_suspension = models.DateTimeField(null=True, blank=True)
     avertissements = models.PositiveSmallIntegerField(default=0)
     date_inscription = models.DateTimeField(auto_now_add=True)
+    # Attribution (mesure d'audience) : utm mémorisés 30 jours dans un cookie interne,
+    # rattachés ici à l'inscription. Valeurs nettoyées, sans donnée personnelle.
+    source_inscription = models.CharField("source d'inscription", max_length=60, blank=True, default="")
+    contenu_inscription = models.CharField("contenu (utm_content)", max_length=60, blank=True, default="")
+    campagne_inscription = models.CharField("campagne (utm_campaign)", max_length=100, blank=True, default="")
 
     class Meta:
         verbose_name = "profil"
@@ -425,6 +430,69 @@ class DemandeVerification(models.Model):
     def refuser(self, par):
         self.statut, self.traite_le, self.traite_par = self.REFUSEE, timezone.now(), par
         self.save(update_fields=["statut", "traite_le", "traite_par"])
+
+
+class VisiteJour(models.Model):
+    """Visites uniques (une par session et par jour), agrégées par source.
+
+    Aucune IP, aucun identifiant : un compteur par jour et par source, et rien d'autre.
+    """
+
+    jour = models.DateField(default=timezone.localdate, db_index=True)
+    source = models.CharField("source", max_length=60, db_index=True)
+    total = models.PositiveIntegerField("visites", default=0)
+
+    class Meta:
+        ordering = ["-jour", "-total"]
+        verbose_name = "visites d'un jour (source)"
+        verbose_name_plural = "visites d'un jour (source)"
+        constraints = [
+            models.UniqueConstraint(fields=["jour", "source"], name="visite_unique_par_jour_et_source")
+        ]
+
+    def __str__(self):
+        return f"{self.jour} — {self.source} : {self.total}"
+
+    @classmethod
+    def compter(cls, jour_iso, source, maximum=200):
+        """Incrémente le compteur du jour pour la source ; crée la ligne si besoin.
+
+        Garde-fou anti-abus : au-delà du maximum de sources distinctes dans la journée,
+        les nouvelles sources ne sont pas comptées.
+        """
+        existante = cls.objects.filter(jour=jour_iso, source=source).first()
+        if existante:
+            cls.objects.filter(pk=existante.pk).update(total=models.F("total") + 1)
+            return
+        if cls.objects.filter(jour=jour_iso).count() >= maximum:
+            return
+        cls.objects.create(jour=jour_iso, source=source, total=1)
+
+
+class EvenementGrowth(models.Model):
+    """Conversion à envoyer à Growth Copilot (file en base : jamais d'appel bloquant)."""
+
+    EN_ATTENTE, ENVOYE, ECHEC = "en_attente", "envoye", "echec"
+    STATUTS = [(EN_ATTENTE, "En attente"), (ENVOYE, "Envoyé"), (ECHEC, "Échec")]
+
+    kind = models.CharField("type d'événement", max_length=20)
+    event_id = models.CharField("identifiant d'événement", max_length=40, unique=True)
+    code = models.CharField("code de campagne (utm_content)", max_length=60, blank=True, default="")
+    utilisateur = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="evenements_growth")
+    statut = models.CharField(max_length=10, choices=STATUTS, default=EN_ATTENTE, db_index=True)
+    tentatives = models.PositiveSmallIntegerField(default=0)
+    derniere_erreur = models.CharField("dernière erreur", max_length=200, blank=True, default="")
+    prochaine_tentative = models.DateTimeField(null=True, blank=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    envoye_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-cree_le"]
+        verbose_name = "événement Growth Copilot"
+        verbose_name_plural = "événements Growth Copilot"
+
+    def __str__(self):
+        return f"{self.kind} — {self.event_id[:8]} ({self.get_statut_display()})"
 
 
 class Signalement(models.Model):
