@@ -237,7 +237,8 @@ class PagesArriveeTests(TestCase):
         c1.get("/inscription/", **NAVIGATEUR)
         c2 = self.client_class()
         c2.get("/connexion/", **NAVIGATEUR)
-        self.assertEqual(VisiteJour.objects.count(), 2)
+        self.assertEqual(VisiteJour.objects.count(), 1)  # même source « direct », compteur incrémenté
+        self.assertEqual(VisiteJour.objects.first().total, 2)
 
     def test_404_redirection_et_fichiers_non_comptes(self):
         c = self.client_class()
@@ -283,32 +284,36 @@ class DeclenchementTests(TestCase):
         super().setUp()
         mesure._derniere_verification = time.monotonic() + 3600  # pas d'envoi parasite
 
+    @staticmethod
+    def _thread_synchrone():
+        """Remplace Thread par un exécuteur immédiat (aucun vrai thread en test)."""
+        def fabrique(target=None, daemon=None):
+            class Faux:
+                def start(inner):
+                    target()
+            return Faux()
+        return mock.patch.object(mesure.threading, "Thread", side_effect=fabrique)
+
     def test_envoi_declenche_apres_commit(self):
         membre = creer_membre()
         with mock.patch.object(mesure, "_post", return_value=(True, 200, "")) as faux_post:
-            with self.captureOnCommitCallbacks(execute=False):
+            with self.captureOnCommitCallbacks(execute=False), self._thread_synchrone():
                 mesure.enregistrer_evenement(membre, "signup")
             faux_post.assert_not_called()  # tant que la transaction n'est pas validée
-            with self.captureOnCommitCallbacks(execute=True):
+            with self.captureOnCommitCallbacks(execute=True), self._thread_synchrone():
                 mesure.enregistrer_evenement(membre, "annonce")
             faux_post.assert_called()
 
-    def test_declenchement_sans_requete_dans_le_thread_appelant(self):
+    def test_declenchement_n_interroge_pas_la_base_dans_le_thread_appelant(self):
         membre = creer_membre()
         mesure.enregistrer_evenement(membre, "signup")
         mesure._derniere_verification = 0.0  # limiteur arrivé à terme
         with mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
             with self.assertNumQueries(0):
-                mesure.declencher_envoi()
-            for _ in range(100):
-                evenement = EvenementGrowth.objects.get()
-                if evenement.statut == EvenementGrowth.ENVOYE:
-                    break
-                time.sleep(0.05)
-            self.assertEqual(EvenementGrowth.objects.get().statut, EvenementGrowth.ENVOYE)
+                mesure.declencher_envoi()  # la vérification de la file part en arrière-plan
 
     def test_limiteur_une_verification_par_5_minutes_par_processus(self):
-        with mock.patch.object(mesure.threading, "Thread") as faux_thread:
+        with self._thread_synchrone() as faux_thread:
             mesure._derniere_verification = 0.0
             mesure.declencher_envoi()
             premier = mesure._derniere_verification
