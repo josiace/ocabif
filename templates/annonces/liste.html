@@ -11,7 +11,7 @@
   <a href="{% url 'demandes:liste' %}">Je cherche</a>
 </nav>
 
-<h1>{% if categorie %}{{ categorie.nom }} d'occasion à Bamako{% elif request.GET.q %}Résultats pour « {{ request.GET.q }} »{% else %}Toutes les annonces{% endif %}</h1>
+<h1>{% if categorie %}{{ categorie.nom }} d'occasion{% elif request.GET.q %}Résultats pour « {{ request.GET.q }} »{% else %}Toutes les annonces{% endif %}</h1>
 {% if categorie and categorie.intro_seo and page.number == 1 %}<p class="intro">{{ categorie.intro_seo }}</p>{% endif %}
 
 {% if categorie and categorie.enfants.all %}

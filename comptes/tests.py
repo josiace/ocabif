@@ -8,9 +8,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import CodeVerification, DemandeVerification, Profil
+from .models import CodeVerification, DemandeVerification, Filiere, Profil, Ville
 from .phone import normaliser_telephone
-from .testutils import creer_membre, image_test
+from .testutils import creer_membre, donnees_inscription, image_test
 
 User = get_user_model()
 PRIVE = tempfile.mkdtemp(prefix="ocabif-prive-")
@@ -26,10 +26,8 @@ class TelephoneTests(TestCase):
 
 
 class InscriptionTests(TestCase):
-    donnees = {
-        "first_name": "Fatoumata", "last_name": "Keita", "email": "Fatou@Example.com", "telephone": "76 11 22 33",
-        "faculte": "FAPH", "password1": "un-mot-de-passe-solide-9", "password2": "un-mot-de-passe-solide-9", "accepte": "on",
-    }
+    def setUp(self):
+        self.donnees = donnees_inscription(email="Fatou@Example.com")
 
     def test_inscription_cree_profil_non_verifie(self):
         r = self.client.post(reverse("comptes:inscription"), self.donnees)
@@ -253,3 +251,69 @@ class AccesEquipeTests(TestCase):
         texte = r.content.decode()
         self.assertNotIn('href="/gestion/"', texte)
         self.assertNotIn('href="/admin/"', texte)
+
+
+class InscriptionMondeTests(TestCase):
+    """Pays, ville et filière à l'inscription ; « Autre » enrichit la liste pour tous."""
+
+    def test_inscription_avec_pays_ville_et_filiere_de_la_liste(self):
+        from .testutils import donnees_inscription
+
+        r = self.client.post(reverse("comptes:inscription"), donnees_inscription())
+        self.assertRedirects(r, reverse("comptes:verification"))
+        profil = Profil.objects.get(utilisateur__email="fatou@example.com")
+        self.assertEqual(profil.pays.code, "ML")
+        self.assertEqual(profil.ville.nom, "Bamako")
+        self.assertTrue(profil.filiere)
+        self.assertEqual(profil.lieu_affiche, "Bamako, Mali")
+        self.assertTrue(profil.filiere_affichee)
+
+    def test_ville_autre_est_creee_et_reutilisable(self):
+        from .testutils import donnees_inscription
+
+        r = self.client.post(reverse("comptes:inscription"), donnees_inscription(
+            ville="autre", ville_autre=" bobo-dioulasso ",
+        ))
+        self.assertRedirects(r, reverse("comptes:verification"))
+        ville = Ville.objects.get(nom="Bobo-dioulasso")
+        self.assertEqual(ville.pays.code, "ML")
+
+        self.client.logout()
+        reponse = self.client.get(reverse("comptes:inscription"))
+        self.assertContains(reponse, "Bobo-dioulasso")  # proposée à l'étudiant suivant
+
+        second = donnees_inscription(email="moussa@example.com", telephone="76 44 55 66")
+        second["ville"] = str(ville.pk)
+        r2 = self.client.post(reverse("comptes:inscription"), second)
+        self.assertRedirects(r2, reverse("comptes:verification"))
+        self.assertEqual(Profil.objects.get(utilisateur__email="moussa@example.com").ville, ville)
+
+    def test_ville_autre_sans_pays_ou_vide_refusee(self):
+        from .testutils import donnees_inscription
+
+        r = self.client.post(reverse("comptes:inscription"), donnees_inscription(ville="autre", ville_autre=""))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Indiquez le nom de votre ville")
+        r = self.client.post(reverse("comptes:inscription"), donnees_inscription(pays="", ville="autre", ville_autre="Test"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Choisissez d&#x27;abord votre pays")
+
+    def test_filiere_autre_est_creee_et_reutilisable(self):
+        from .testutils import donnees_inscription
+
+        r = self.client.post(reverse("comptes:inscription"), donnees_inscription(
+            filiere="autre", filiere_autre="  astronomie ",
+        ))
+        self.assertRedirects(r, reverse("comptes:verification"))
+        filiere = Filiere.objects.get(nom="Astronomie")
+        self.assertEqual(Profil.objects.get(utilisateur__email="fatou@example.com").filiere, filiere)
+        self.client.logout()
+        reponse = self.client.get(reverse("comptes:inscription"))
+        self.assertContains(reponse, "Astronomie")
+
+    def test_ville_obligatoire(self):
+        from .testutils import donnees_inscription
+
+        r = self.client.post(reverse("comptes:inscription"), donnees_inscription(ville=""))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Choisissez votre ville.")

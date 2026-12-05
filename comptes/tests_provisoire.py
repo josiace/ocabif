@@ -15,7 +15,7 @@ from demandes.models import Demande
 from demandes.sitemaps import DemandesSitemap
 from messagerie.models import Conversation, Message
 
-from .testutils import creer_annonce, creer_membre, image_test
+from .testutils import creer_annonce, creer_membre, donnees_inscription, image_test
 
 MOT_DE_PASSE = "motdepasse-solide-42"
 
@@ -52,12 +52,8 @@ class RegleADelaiProvisoireTests(TestCase):
 
 
 class RegleBParcoursMessageTests(TestCase):
-    donnees = {
-        "first_name": "Fatoumata", "last_name": "Keita", "email": "fatou@example.com", "telephone": "76 11 22 33",
-        "faculte": "FAPH", "password1": "un-mot-de-passe-solide-9", "password2": "un-mot-de-passe-solide-9", "accepte": "on",
-    }
-
     def setUp(self):
+        self.donnees = donnees_inscription()
         CanalVerification.objects.create(type="whatsapp", operateur="orange", numero="70 11 22 33", ordre=1)
         CanalVerification.objects.create(type="sms", operateur="orange", numero="70 11 22 33", ordre=2)
 
@@ -322,12 +318,8 @@ class Regles8VerifiesEtSuspensionTests(TestCase):
 class Point1ClotureApresConfirmationTests(TestCase):
     """Toute confirmation clôture demandes et codes en attente ; refus sans effet sur un profil confirmé."""
 
-    donnees = {
-        "first_name": "Fatoumata", "last_name": "Keita", "email": "fatou@example.com", "telephone": "76 11 22 33",
-        "faculte": "FAPH", "password1": "un-mot-de-passe-solide-9", "password2": "un-mot-de-passe-solide-9", "accepte": "on",
-    }
-
     def setUp(self):
+        self.donnees = donnees_inscription()
         CanalVerification.objects.create(type="whatsapp", operateur="orange", numero="70 11 22 33", ordre=1)
         self.client.post(reverse("comptes:inscription"), self.donnees)
         self.u = Profil.objects.exclude(telephone="").first().utilisateur

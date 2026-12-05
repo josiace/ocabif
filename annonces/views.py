@@ -69,8 +69,8 @@ def accueil(request):
     return render(request, "annonces/accueil.html", {
         "annonces": recentes, "categories": categories, "jsonld": jsonld,
         "demandes": Demande.objects.visibles().complet()[:6],
-        "meta_title": "Ocabif — Achetez et vendez d'occasion entre étudiants à Bamako",
-        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : objets neufs et d'occasion entre étudiants au Mali. Gratuit, sûr, local.",
+        "meta_title": "Ocabif — Achetez et vendez d'occasion entre étudiants du monde",
+        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : objets neufs et d'occasion entre étudiants du monde. Gratuit et sûr.",
         "canonical": _url_absolue("/"),
     })
 
@@ -107,8 +107,8 @@ def _liste(request, categorie=None):
     )
 
     if categorie:
-        titre_seo = f"{categorie.nom} d'occasion à Bamako — annonces entre étudiants | Ocabif"
-        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion à Bamako, vendues par des étudiants au numéro confirmé."
+        titre_seo = f"{categorie.nom} d'occasion — annonces entre étudiants du monde | Ocabif"
+        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion, vendues par des étudiants du monde au numéro confirmé."
         chemin = categorie.get_absolute_url()
         ariane = _fil_ariane(("Accueil", "/"), ("Annonces", "/annonces/"), (categorie.nom, chemin))
     else:

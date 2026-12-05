@@ -2,13 +2,32 @@ from django.contrib import admin, messages
 from django.utils import timezone
 
 from . import moderation
-from .models import CanalVerification, DemandeVerification, Profil, Signalement
+from .models import CanalVerification, DemandeVerification, Filiere, Pays, Profil, Signalement, Ville
+
+
+@admin.register(Pays)
+class PaysAdmin(admin.ModelAdmin):
+    list_display = ("code", "nom")
+    search_fields = ("nom", "code")
+
+
+@admin.register(Ville)
+class VilleAdmin(admin.ModelAdmin):
+    list_display = ("nom", "pays")
+    list_filter = ("pays",)
+    search_fields = ("nom",)
+
+
+@admin.register(Filiere)
+class FiliereAdmin(admin.ModelAdmin):
+    list_display = ("nom",)
+    search_fields = ("nom",)
 
 
 @admin.register(Profil)
 class ProfilAdmin(admin.ModelAdmin):
-    list_display = ("utilisateur", "telephone", "telephone_verifie", "faculte", "statut_verification", "suspendu", "avertissements", "date_inscription")
-    list_filter = ("statut_verification", "telephone_verifie", "suspendu", "faculte")
+    list_display = ("utilisateur", "telephone", "telephone_verifie", "filiere", "pays", "ville", "statut_verification", "suspendu", "avertissements", "date_inscription")
+    list_filter = ("statut_verification", "telephone_verifie", "suspendu", "pays", "filiere")
     search_fields = ("utilisateur__email", "utilisateur__first_name", "utilisateur__last_name", "telephone")
     readonly_fields = ("date_inscription", "date_soumission", "date_validation", "date_suspension", "carte")
     actions = ["valider", "suspendre", "lever_suspension"]

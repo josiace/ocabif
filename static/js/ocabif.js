@@ -129,3 +129,27 @@
     }
   });
 })();
+
+// Inscription : villes filtrées par pays, champs « Autre » révélés à la demande.
+(function () {
+  "use strict";
+  var pays = document.getElementById("id_pays");
+  var ville = document.getElementById("id_ville");
+  if (pays && ville) {
+    var groupes = Array.prototype.slice.call(ville.getElementsByTagName("optgroup"));
+    var filtrerVilles = function () {
+      var choisi = pays.selectedIndex >= 0 ? pays.options[pays.selectedIndex].text : "";
+      groupes.forEach(function (g) { g.hidden = pays.value !== "" && g.label !== choisi; });
+    };
+    pays.addEventListener("change", filtrerVilles);
+    filtrerVilles();
+  }
+  [["id_ville", "id_ville_autre"], ["id_filiere", "id_filiere_autre"]].forEach(function (paire) {
+    var select = document.getElementById(paire[0]);
+    var bloc = document.querySelector('[data-autre-de="' + paire[0] + '"]');
+    if (!select || !bloc) return;
+    var maj = function () { bloc.hidden = select.value !== "autre"; };
+    select.addEventListener("change", maj);
+    maj();
+  });
+})();

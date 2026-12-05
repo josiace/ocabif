@@ -1,6 +1,6 @@
 # Ocabif
 
-Petites annonces d'occasion entre **étudiants vérifiés** au Mali. Django 6, SQLite en local, PostgreSQL en production.
+Petites annonces d'occasion entre **étudiants vérifiés**, du Mali et d'ailleurs. À l'inscription : pays, ville et filière (les villes et filières ajoutées via « Autre » rejoignent la liste pour tous). Django 6, SQLite en local, PostgreSQL en production.
 
 ## Démarrer
 
