@@ -22,6 +22,7 @@ from avis.services import avis_publics, stats_utilisateur, ventes_a_noter
 from demandes.models import Demande
 
 from . import moderation
+from .statistiques import courbes_30_jours
 from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
 from .models import CanalVerification, CodeVerification, DemandeVerification, Profil, Signalement
 
@@ -221,6 +222,7 @@ def gestion(request):
         "nb_membres": User.objects.count(),
         "nb_annonces": Annonce.objects.publiees().count(),
         "nb_ventes": Vente.objects.filter(annulee=False).count(),
+        "courbes": courbes_30_jours(),
         "meta_title": "Gestion",
     })
 

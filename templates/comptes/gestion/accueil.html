@@ -12,5 +12,20 @@
   <div class="tuile"><strong>{{ nb_annonces }}</strong><span>annonces en ligne</span></div>
   <div class="tuile"><strong>{{ nb_ventes }}</strong><span>ventes confirmées</span></div>
 </section>
+
+<section aria-labelledby="titre-courbes">
+  <h2 id="titre-courbes">Activité des {{ courbes.jours }} derniers jours</h2>
+  <p class="discret">Du {{ courbes.debut|date:"j N Y" }} à aujourd'hui, par jour.</p>
+  <div class="tuiles">
+    {% for serie in courbes.series %}
+    <figure class="tuile">
+      <strong>{{ serie.total }}</strong><span>{{ serie.libelle }}</span>
+      <svg viewBox="0 0 300 80" width="100%" height="80" role="img" aria-label="{{ serie.libelle }} : {{ serie.total }} sur {{ courbes.jours }} jours" preserveAspectRatio="none">
+        <polyline fill="none" stroke="currentColor" stroke-width="2" points="{{ serie.points }}" />
+      </svg>
+    </figure>
+    {% endfor %}
+  </div>
+</section>
 <p><a class="btn btn-secondaire" href="{% url 'admin:index' %}">Administration complète</a></p>
 {% endblock %}
