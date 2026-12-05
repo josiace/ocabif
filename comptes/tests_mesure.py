@@ -64,13 +64,14 @@ class VisitesTests(TestCase):
         sale = "Insta<SCRIPT>!!" + "x" * 200
         c.get("/", {"utm_source": sale}, **NAVIGATEUR)
         source = VisiteJour.objects.first().source
-        self.assertEqual(source, "instascriptx" + "x" * (settings.VISITE_SOURCE_MAX - len("instascript")))
+        self.assertEqual(source, ("instascriptx" + "x" * 200)[:settings.VISITE_SOURCE_MAX])
         self.assertLessEqual(len(source), settings.VISITE_SOURCE_MAX)
 
 
 class AttributionTests(TestCase):
     def test_cookie_rattache_a_l_inscription(self):
-        self.client.cookies.update(cookie_utm())
+        for cle, valeur in cookie_utm().items():
+            self.client.cookies[cle] = valeur
         reponse = self.client.post(reverse("comptes:inscription"), {
             "first_name": "Fatou", "last_name": "Traore", "email": "fatou@example.com",
             "telephone": "70 11 22 33", "faculte": "FMOS",
@@ -85,7 +86,8 @@ class AttributionTests(TestCase):
         self.assertEqual(p.campagne_inscription, "rentree")
 
     def test_cookie_perime_ou_absent_ne_rien_rattache(self):
-        self.client.cookies.update(cookie_utm(jours=31))
+        for cle, valeur in cookie_utm(jours=31).items():
+            self.client.cookies[cle] = valeur
         reponse = self.client.post(reverse("comptes:inscription"), {
             "first_name": "Moussa", "last_name": "Keita", "email": "moussa@example.com",
             "telephone": "76 44 55 66", "faculte": "FMOS",
@@ -121,7 +123,10 @@ class EvenementSignupTests(TestCase):
     def test_signup_par_code_de_secours(self):
         membre = creer_membre(verifie=False)
         demande = DemandeVerification.emettre(membre)
-        demande.confirmer(creer_membre(email="equipe2@example.com", staff=True))
+        staff = creer_membre(email="equipe2@example.com", staff=True)
+        self.client.force_login(staff)
+        reponse = self.client.post(reverse("comptes:confirmer_telephone", args=[demande.pk]))
+        self.assertEqual(reponse.status_code, 302)
         self.assertTrue(EvenementGrowth.objects.filter(kind="signup", utilisateur=membre).exists())
 
 
@@ -131,12 +136,12 @@ class EvenementAnnonceTests(TestCase):
         brouillon = creer_annonce(membre, statut=Annonce.BROUILLON)
         brouillon.photos.create(image=image_test())
         self.client.force_login(membre)
-        self.client.get(reverse("annonces:publier", args=[brouillon.pk]), **NAVIGATEUR)
+        self.client.post(reverse("annonces:publier", args=[brouillon.pk]), **NAVIGATEUR)
         self.assertEqual(EvenementGrowth.objects.filter(kind="annonce").count(), 1)
         # deuxième publication : pas de nouvel événement
         autre = creer_annonce(membre, statut=Annonce.BROUILLON, titre="Second livre")
         autre.photos.create(image=image_test())
-        self.client.get(reverse("annonces:publier", args=[autre.pk]), **NAVIGATEUR)
+        self.client.post(reverse("annonces:publier", args=[autre.pk]), **NAVIGATEUR)
         self.assertEqual(EvenementGrowth.objects.filter(kind="annonce").count(), 1)
         # création déjà publiée (membre ayant déjà publié) : pas d'événement non plus
         creer_annonce(membre)
@@ -177,7 +182,8 @@ class EnvoiGrowthTests(TestCase):
         evenement.save()
         staff = creer_membre(email="equipe3@example.com", staff=True)
         self.client.force_login(staff)
-        with mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
+        with mock.patch.object(mesure, "_post", return_value=(True, 200, "")), \
+             mock.patch.object(mesure, "envoyer_en_arriere_plan", side_effect=mesure.envoyer_en_attente):
             reponse = self.client.post(reverse("comptes:renvoyer_evenement", args=[evenement.pk]))
         self.assertEqual(reponse.status_code, 302)
         evenement.refresh_from_db()
