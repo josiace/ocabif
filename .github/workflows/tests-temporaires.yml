@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install Django Pillow whitenoise dj-database-url
+      - run: pip install Django Pillow whitenoise dj-database-url cryptography
       - name: makemigrations (genere, pour diagnostic)
         run: |
           python manage.py makemigrations 2>&1 | tee SORTIE_MIGRATIONS.txt
