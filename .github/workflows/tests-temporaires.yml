@@ -1,0 +1,23 @@
+name: Tests temporaires
+on:
+  push:
+    branches: [feature/mesure-growth]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: cle-de-test
+      GROWTH_URL: ""
+      GROWTH_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install Django Pillow whitenoise dj-database-url cryptography
+      - name: makemigrations --check
+        run: python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: python manage.py test
