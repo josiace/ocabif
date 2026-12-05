@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.mail import send_mail
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -24,7 +24,8 @@ from demandes.models import Demande
 from . import moderation
 from .statistiques import courbes_30_jours
 from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
-from .models import CanalVerification, CodeVerification, DemandeVerification, Profil, Signalement
+from .models import CanalVerification, CodeVerification, DemandeVerification, EvenementGrowth, Profil, Signalement, VisiteJour
+from . import mesure
 
 User = get_user_model()
 staff_requis = staff_member_required(login_url=reverse_lazy("comptes:connexion"))
@@ -42,6 +43,7 @@ def inscription(request):
     form = InscriptionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         utilisateur = form.save()
+        mesure.rattacher_a_l_inscription(utilisateur, request)
         # Une demande de confirmation est créée dès l'inscription : le membre envoie
         # lui-même le message prérempli depuis WhatsApp, l'équipe confirme à réception.
         DemandeVerification.emettre(utilisateur)
@@ -100,6 +102,7 @@ def verification(request):
                     DemandeVerification.objects.filter(
                         utilisateur=request.user, statut=DemandeVerification.EN_ATTENTE
                     ).update(statut=DemandeVerification.REFUSEE, traite_le=timezone.now())
+                    mesure.enregistrer_evenement(request.user, "signup")
                     messages.success(request, "Téléphone vérifié ✔")
                     return redirect("comptes:verification")
                 messages.error(request, "Code incorrect ou expiré. Demandez un nouveau code à l'équipe.")
@@ -211,7 +214,22 @@ def signaler(request, type_cible, pk):
 
 @staff_requis
 def gestion(request):
+    debut30 = timezone.now() - timedelta(days=30)
+    visites = list(
+        VisiteJour.objects.filter(jour__gte=debut30.date())
+        .values("source").annotate(total=Sum("total")).order_by("-total")[:10]
+    )
+    inscriptions_source = list(
+        Profil.objects.filter(date_inscription__gte=debut30)
+        .values("source_inscription").annotate(total=Count("pk")).order_by("-total")[:10]
+    )
+    evenements = EvenementGrowth.objects.filter(
+        statut__in=[EvenementGrowth.EN_ATTENTE, EvenementGrowth.ECHEC]
+    ).order_by("prochaine_tentative")
     return render(request, "comptes/gestion/accueil.html", {
+        "visites": visites, "total_visites": sum(x["total"] for x in visites),
+        "inscriptions_source": inscriptions_source,
+        "evenements": evenements, "growth_configure": mesure.config_ok(),
         "nb_validations": Profil.objects.filter(statut_verification=Profil.EN_ATTENTE).count(),
         "nb_telephones": DemandeVerification.objects.filter(
             statut=DemandeVerification.EN_ATTENTE, expire_le__gt=timezone.now(),
@@ -403,6 +421,7 @@ def confirmer_telephone(request, pk):
             f"qu'au-delà de 2 publications sans carte.\n{settings.SITE_URL}\n\n— L'équipe Ocabif",
             None, [demande.utilisateur.email], fail_silently=True,
         )
+        mesure.enregistrer_evenement(demande.utilisateur, "signup")
         messages.success(request, f"{demande.telephone} confirmé pour {demande.utilisateur.get_full_name()}.")
     return redirect("comptes:gestion_telephones")
 
@@ -438,6 +457,29 @@ def refuser_telephone(request, pk):
     )
     messages.info(request, "Demande refusée : le membre peut corriger son numéro et renvoyer le message.")
     return redirect("comptes:gestion_telephones")
+
+
+@staff_requis
+@require_POST
+def renvoyer_evenement(request, pk):
+    """Reprogramme l'envoi d'un événement Growth Copilot (jamais bloquant)."""
+    evenement = get_object_or_404(EvenementGrowth, pk=pk)
+    if evenement.statut != EvenementGrowth.ENVOYE:
+        evenement.statut = EvenementGrowth.EN_ATTENTE
+        evenement.prochaine_tentative = timezone.now()
+        evenement.save(update_fields=["statut", "prochaine_tentative"])
+        mesure.envoyer_en_arriere_plan()
+        messages.success(request, "Renvoi programmé (en arrière-plan).")
+    return redirect("comptes:gestion")
+
+
+@staff_requis
+@require_POST
+def tester_connexion(request):
+    """Bouton « Tester la connexion » vers Growth Copilot (/api/ping/)."""
+    ok, message = tester_connexion_growth()
+    (messages.success if ok else messages.error)(request, message)
+    return redirect("comptes:gestion")
 
 
 @staff_requis
