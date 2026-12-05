@@ -23,8 +23,9 @@ from demandes.models import Demande
 
 from . import moderation
 from .statistiques import activite_30_jours
-from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
-from .models import CanalVerification, CodeVerification, DemandeVerification, EvenementGrowth, Profil, Signalement, VisiteJour
+from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, LieuVisiteurForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
+from . import proximite
+from .models import CanalVerification, CodeVerification, DemandeVerification, EvenementGrowth, Filiere, Profil, Quartier, Signalement, Ville, VisiteJour
 from . import mesure
 
 User = get_user_model()
@@ -35,6 +36,36 @@ class Connexion(LoginView):
     authentication_form = ConnexionForm
     template_name = "comptes/connexion.html"
     redirect_authenticated_user = True
+
+
+def choisir_lieu(request):
+    """Visiteur non connecté : choix pays/ville/quartier mémorisé dans un cookie (oclieu).
+
+    Sans choix, les pages publiques affichent tout et proposent ce sélecteur.
+    """
+    if request.user.is_authenticated:
+        return redirect("annonces:accueil")
+    pays, ville, quartier = proximite._lieu_cookie(request)
+    actuel = (pays.code if pays else "", ville.pk if ville else None, quartier.pk if quartier else None)
+    form = LieuVisiteurForm(request.POST or None, actuel=actuel)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        reponse = redirect(_retour_sure(request))
+        reponse.set_cookie(
+            proximite.COOKIE, proximite.valeur_cookie(d.get("pays_obj"), d.get("ville_obj"), d.get("quartier_obj")),
+            max_age=31536000, samesite="Lax",
+        )
+        messages.success(request, "Votre localisation est mémorisée : les annonces près de chez vous s'affichent en premier.")
+        return reponse
+    return render(request, "comptes/choisir_lieu.html", {
+        "form": form, "next": request.GET.get("next", ""), "meta_title": "Choisir ma localisation",
+    })
+
+
+def _retour_sure(request):
+    """URL de retour limitée aux chemins internes (pas d'ouverture vers l'extérieur)."""
+    cible = request.POST.get("next") or request.GET.get("next") or "/"
+    return cible if cible.startswith("/") and not cible.startswith("//") else "/"
 
 
 def inscription(request):
@@ -50,7 +81,7 @@ def inscription(request):
         login(request, utilisateur, backend="comptes.backends.ConnexionLimitee")
         messages.success(request, "Bienvenue sur Ocabif ! Sur la page suivante, envoyez le message de confirmation depuis votre WhatsApp.")
         return redirect("comptes:verification")
-    return render(request, "comptes/inscription.html", {"form": form, "meta_title": "Créer un compte étudiant"})
+    return render(request, "comptes/inscription.html", {"form": form, "meta_title": "Créer un compte"})
 
 
 @login_required
@@ -58,7 +89,7 @@ def verification(request):
     """Confirmation du téléphone : le membre envoie lui-même un message prérempli depuis WhatsApp ;
     en secours (numéro de l'expéditeur invisible), l'équipe lui transmet un code à 6 chiffres."""
     profil = request.user.profil
-    code_form, carte_form = CodeForm(), CarteForm()
+    code_form, carte_form = CodeForm(), CarteForm(etudiant=profil.type_compte == Profil.ETUDIANT)
     telephone_form = TelephoneForm(utilisateur=request.user, initial={"telephone": profil.telephone} if profil.telephone else None)
 
     if request.method == "POST":
@@ -110,7 +141,7 @@ def verification(request):
                 messages.error(request, "Code incorrect ou expiré. Demandez un nouveau code à l'équipe.")
 
         if etape == "carte" and profil.statut_verification != Profil.VERIFIE:
-            carte_form = CarteForm(request.POST, request.FILES)
+            carte_form = CarteForm(request.POST, request.FILES, etudiant=profil.type_compte == Profil.ETUDIANT)
             if carte_form.is_valid():
                 profil.supprimer_carte()
                 profil.carte.save("carte.jpg", carte_form.cleaned_data["carte"], save=False)
@@ -133,6 +164,8 @@ def verification(request):
             (canaux_whatsapp if c.type == CanalVerification.WHATSAPP else canaux_sms).append(entree)
     return render(request, "comptes/verification.html", {
         "profil": profil, "code_form": code_form, "carte_form": carte_form, "telephone_form": telephone_form,
+        "piece_libelle": "carte d'étudiant" if profil.type_compte == Profil.ETUDIANT else "pièce d'identité",
+        "max_sans_carte": settings.ANNONCES_SANS_CARTE_MAX,
         "code_en_cours": code_en_cours, "demande_verif": demande_verif,
         "canaux_whatsapp": canaux_whatsapp, "canaux_sms": canaux_sms,
         "message_disponible": CanalVerification.objects.filter(actif=True).exists(),
@@ -239,6 +272,7 @@ def gestion(request):
         ).count(),
         "nb_signalements": Signalement.objects.filter(statut=Signalement.NOUVEAU).count(),
         "nb_alertes": len(moderation.utilisateurs_a_surveiller()),
+        "nb_listes": Ville.objects.filter(validee=False).count() + Quartier.objects.filter(validee=False).count() + Filiere.objects.filter(validee=False).count(),
         "nb_membres": User.objects.count(),
         "nb_annonces": Annonce.objects.publiees().count(),
         "nb_ventes": Vente.objects.filter(annulee=False).count(),
@@ -251,6 +285,32 @@ def gestion(request):
 def gestion_validations(request):
     profils = Profil.objects.filter(statut_verification=Profil.EN_ATTENTE).select_related("utilisateur").order_by("date_soumission")
     return render(request, "comptes/gestion/validations.html", {"profils": profils, "form": RefusForm(), "meta_title": "Validations"})
+
+
+@staff_requis
+def gestion_listes(request):
+    """Villes, quartiers et filières ajoutés via « Autre » : à valider avant d'être visibles de tous."""
+    villes = Ville.objects.filter(validee=False).select_related("pays").order_by("pays__nom", "nom")
+    quartiers = Quartier.objects.filter(validee=False).select_related("ville__pays").order_by("ville__nom", "nom")
+    filieres = Filiere.objects.filter(validee=False).order_by("nom")
+    return render(request, "comptes/gestion/listes.html", {
+        "villes": villes, "quartiers": quartiers, "filieres": filieres, "meta_title": "Listes à valider",
+    })
+
+
+@staff_requis
+@require_POST
+def valider_lieu(request, type_lieu, pk):
+    """Valide une ville, un quartier ou une filière proposée par un membre (« Autre »)."""
+    modeles = {"ville": Ville, "quartier": Quartier, "filiere": Filiere}
+    modele = modeles.get(type_lieu)
+    if modele is None:
+        raise Http404
+    objet = get_object_or_404(modele, pk=pk)
+    objet.validee = True
+    objet.save(update_fields=["validee"])
+    messages.success(request, f"« {objet.nom} » est validé(e) : proposé(e) à tous les membres.")
+    return redirect("comptes:gestion_listes")
 
 
 @staff_requis
@@ -268,7 +328,8 @@ def carte_image(request, pk):
 def valider(request, pk):
     profil = get_object_or_404(Profil.objects.select_related("utilisateur"), pk=pk)
     profil.statut_verification = Profil.VERIFIE
-    profil.type_verification = "etudiant"
+    # La pièce enregistrée correspond au type de compte : carte d'étudiant ou pièce d'identité.
+    profil.type_verification = profil.type_compte
     profil.date_validation = timezone.now()
     profil.motif_refus = ""
     profil.supprimer_carte()  # la photo est supprimée dès la validation
@@ -419,8 +480,9 @@ def confirmer_telephone(request, pk):
         send_mail(
             "Votre téléphone est confirmé ✔",
             f"Bonjour {demande.utilisateur.first_name},\n\nVotre numéro {demande.telephone} est confirmé. "
-            f"Vous pouvez dès maintenant publier, contacter les vendeurs et noter : la carte d'étudiant n'est exigée "
-            f"qu'au-delà de 2 publications sans carte.\n{settings.SITE_URL}\n\n— L'équipe Ocabif",
+            f"Vous pouvez dès maintenant publier, contacter les vendeurs et noter : la pièce justificative "
+            f"(carte d'étudiant ou pièce d'identité) n'est demandée qu'au-delà de "
+            f"{settings.ANNONCES_SANS_CARTE_MAX} annonces en ligne sans pièce vérifiée.\n{settings.SITE_URL}\n\n— L'équipe Ocabif",
             None, [demande.utilisateur.email], fail_silently=True,
         )
         mesure.enregistrer_evenement(demande.utilisateur, "signup")

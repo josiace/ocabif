@@ -51,6 +51,11 @@ class Ville(models.Model):
 
     pays = models.ForeignKey(Pays, on_delete=models.PROTECT, related_name="villes")
     nom = models.CharField(max_length=60)
+    validee = models.BooleanField(
+        "validée", default=False, db_index=True,
+        help_text="Les villes préremplies sont validées. Une ville ajoutée via « Autre » n'est visible des autres "
+                  "membres qu'après validation par l'équipe (le membre qui l'a choisie la garde).",
+    )
 
     class Meta:
         ordering = ["nom"]
@@ -62,10 +67,36 @@ class Ville(models.Model):
         return f"{self.nom} ({self.pays.nom})"
 
 
+class Quartier(models.Model):
+    """Quartiers d'une ville : préremplis pour Bamako, enrichis via « Autre » après validation."""
+
+    ville = models.ForeignKey(Ville, on_delete=models.PROTECT, related_name="quartiers")
+    nom = models.CharField(max_length=80)
+    validee = models.BooleanField(
+        "validé", default=False, db_index=True,
+        help_text="Les quartiers préremplis sont validés. Un quartier ajouté via « Autre » n'est visible des "
+                  "autres membres qu'après validation par l'équipe.",
+    )
+
+    class Meta:
+        ordering = ["nom"]
+        constraints = [models.UniqueConstraint(fields=["ville", "nom"], name="quartier_unique_par_ville")]
+        verbose_name = "quartier"
+        verbose_name_plural = "quartiers"
+
+    def __str__(self):
+        return f"{self.nom} ({self.ville.nom})"
+
+
 class Filiere(models.Model):
     """Filières / établissements : liste de départ, enrichie par les inscriptions « Autre »."""
 
     nom = models.CharField(max_length=80, unique=True)
+    validee = models.BooleanField(
+        "validée", default=False, db_index=True,
+        help_text="Les filières préremplies sont validées. Une filière ajoutée via « Autre » n'est visible des "
+                  "autres membres qu'après validation par l'équipe.",
+    )
 
     class Meta:
         ordering = ["nom"]
@@ -120,8 +151,14 @@ class Profil(models.Model):
         (VERIFIE, "Vérifié"),
         (REFUSE, "Refusé"),
     ]
+    ETUDIANT, PARTICULIER = "etudiant", "particulier"
+    TYPES_COMPTE = [(ETUDIANT, "Étudiant"), (PARTICULIER, "Particulier")]
 
     utilisateur = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profil")
+    type_compte = models.CharField(
+        "type de compte", max_length=12, choices=TYPES_COMPTE, default=ETUDIANT, db_index=True,
+        help_text="Choisi à l'inscription. Les comptes créés avant l'ouverture restent Étudiant.",
+    )
     telephone = models.CharField(max_length=20, blank=True)
     telephone_verifie = models.BooleanField(default=False)
     telephone_refuse = models.BooleanField(
@@ -130,12 +167,13 @@ class Profil(models.Model):
     )
     motif_refus_telephone = models.CharField("motif du refus du téléphone", max_length=200, blank=True, default="")
     publications_sans_carte = models.PositiveSmallIntegerField(
-        "publications sans carte", default=0,
-        help_text="Total cumulé : supprimer ou vendre une annonce ne redonne pas de place.",
+        "publications sans carte (ancien compteur)", default=0,
+        help_text="Ancien compteur cumulé, remplacé par la limite d'annonces actives sans pièce vérifiée. Conservé pour l'historique.",
     )
     faculte = models.CharField("faculté / établissement (ancien)", max_length=20, choices=FACULTES, blank=True)
     pays = models.ForeignKey(Pays, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
     ville = models.ForeignKey(Ville, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
+    quartier = models.ForeignKey(Quartier, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
     filiere = models.ForeignKey(Filiere, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
     statut_verification = models.CharField(max_length=12, choices=STATUTS, default=INCOMPLET, db_index=True)
     type_verification = models.CharField(max_length=20, default="etudiant")
@@ -214,7 +252,17 @@ class Profil(models.Model):
             return False
         if self.statut_verification == self.REFUSE:
             return False  # carte refusée : annonces masquées jusqu'au renvoi
-        return self.carte_envoyee or self.publications_sans_carte < settings.PUB_SANS_CARTE_MAX
+        if self.carte_envoyee:
+            return True
+        # Sans pièce vérifiée : nombre maximum d'annonces actives (en ligne), réglable.
+        return self.annonces_actives < settings.ANNONCES_SANS_CARTE_MAX
+
+    @property
+    def annonces_actives(self):
+        """Annonces actuellement en ligne (le quota sans pièce vérifiée porte sur ce nombre)."""
+        from annonces.models import Annonce
+
+        return self.utilisateur.annonces.filter(statut=Annonce.PUBLIEE).count()
 
     @property
     def peut_ecrire(self):
@@ -230,14 +278,6 @@ class Profil(models.Model):
     def peut_noter(self):
         """Noter une vente : téléphone confirmé."""
         return not self.suspendu and self.telephone_verifie
-
-    def noter_publication(self):
-        """À appeler après chaque mise en ligne : compte les publications sans carte (total cumulé)."""
-        if self.statut_verification == self.INCOMPLET:
-            type(self).objects.filter(pk=self.pk).update(
-                publications_sans_carte=models.F("publications_sans_carte") + 1
-            )
-            self.refresh_from_db(fields=["publications_sans_carte"])
 
     # --- visibilité publique des annonces ---
     @property
@@ -260,6 +300,11 @@ class Profil(models.Model):
         )
 
     # --- affichage public (protège l'identité complète) ---
+    @property
+    def badge_verification(self):
+        """Badge selon le type de compte : « Étudiant vérifié » ou « Identité vérifiée »."""
+        return "Étudiant vérifié" if self.type_compte == self.ETUDIANT else "Identité vérifiée"
+
     @property
     def nom_public(self):
         u = self.utilisateur

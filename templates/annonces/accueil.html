@@ -3,8 +3,8 @@
 {% block content %}
 <section class="hero" aria-labelledby="titre-hero">
   <div>
-    <h1 id="titre-hero">Le marché des étudiants du monde</h1>
-    <p class="hero-texte">Achetez et vendez des objets neufs et d'occasion, où que vous étudiez : livres, blouses, téléphones et plus encore. Les prix sont en FCFA, affichés aussi dans votre devise. Chaque vendeur a un numéro confirmé ; certains sont encore en cours de vérification pendant leurs premières heures.</p>
+    <h1 id="titre-hero">Achetez et vendez près de chez vous</h1>
+    <p class="hero-texte">Objets neufs et d'occasion entre étudiants et particuliers vérifiés : livres, téléphones, vêtements et plus encore, dans votre quartier ou votre ville. Les prix sont en FCFA, affichés aussi dans votre devise. Chaque vendeur a un numéro confirmé ; certains sont encore en cours de vérification pendant leurs premières heures.</p>
     <div class="actions">
       <a class="btn btn-accent btn-grand" href="{% url 'annonces:creer' %}">{% icone "plus" %} Vendre un objet</a>
       <a class="btn btn-clair btn-grand" href="{% url 'annonces:liste' %}">Voir les annonces</a>
@@ -38,16 +38,24 @@
 </section>
 
 <section aria-labelledby="titre-recentes">
-  <div class="rangee-titre"><h2 id="titre-recentes">Vient d'arriver</h2><a class="voir-tout" href="{% url 'annonces:liste' %}">Tout voir {% icone "chevron-right" %}</a></div>
-  {% if annonces %}
-    <div class="grille">{% for annonce in annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+  <div class="rangee-titre"><h2 id="titre-recentes">Annonces près de chez vous</h2>
+    <a class="voir-tout" href="{% url 'annonces:liste' %}">Tout voir {% icone "chevron-right" %}</a>
+  </div>
+  {% if prox.lieu_connu %}
+  <p class="discret">Classées d'abord dans votre quartier, puis votre ville, puis votre pays. <a href="/annonces/?portee=partout">Voir partout</a></p>
   {% else %}
-    <div class="vide">
-      <h3>Le marché ouvre avec vous</h3>
-      <p>Aucune annonce pour le moment. Publiez la première : une photo, un prix, c'est tout.</p>
-      <p><a class="btn btn-accent" href="{% url 'annonces:creer' %}">{% icone "plus" %} Publier une annonce</a></p>
-    </div>
+  <p class="discret">Vous cherchez près de chez vous ? <a href="{% url 'comptes:choisir_lieu' %}?next=%2F">Choisissez votre ville</a> — en attendant, voici toutes les annonces.</p>
   {% endif %}
+  {% for section in sections %}
+  <div class="rangee-titre"><h3>{{ section.titre }}</h3></div>
+  <div class="grille">{% for annonce in section.annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+  {% empty %}
+  <div class="vide">
+    <h3>Le marché ouvre avec vous</h3>
+    <p>Aucune annonce pour le moment. Publiez la première : une photo, un prix, c'est tout.</p>
+    <p><a class="btn btn-accent" href="{% url 'annonces:creer' %}">{% icone "plus" %} Publier une annonce</a></p>
+  </div>
+  {% endfor %}
 </section>
 
 <section aria-labelledby="titre-cherchent">
@@ -65,7 +73,7 @@
 <section aria-labelledby="titre-confiance">
   <div class="rangee-titre"><h2 id="titre-confiance">Pourquoi se fier à Ocabif</h2></div>
   <ul class="confiance-liste">
-    <li><span class="tuile-ic">{% icone "badge-check" %}</span><div><strong>Numéro confirmé pour chaque membre</strong><span>Téléphone confirmé par message WhatsApp. La carte d'étudiant, exigée au bout de 2 publications, est vérifiée à la main puis supprimée.</span></div></li>
+    <li><span class="tuile-ic">{% icone "badge-check" %}</span><div><strong>Numéro confirmé pour chaque membre</strong><span>Téléphone confirmé par message WhatsApp. La pièce justificative (carte d'étudiant ou pièce d'identité), demandée au-delà de quelques annonces en ligne, est vérifiée à la main puis supprimée.</span></div></li>
     <li><span class="tuile-ic">{% icone "star" %}</span><div><strong>Des avis qui comptent</strong><span>On note uniquement après une vente réelle, et les deux avis apparaissent en même temps.</span></div></li>
     <li><span class="tuile-ic">{% icone "message-circle" %}</span><div><strong>Discutez sans donner votre numéro</strong><span>La messagerie garde l'historique en cas de litige.</span></div></li>
   </ul>

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Vérifier mon compte</h1>
-<p>Ocabif s'adresse aux étudiants : à l'inscription, confirmez votre numéro de téléphone. Le statut étudiant n'est contrôlé que pour le badge « Étudiant vérifié », avec la carte d'étudiant.</p>
+<p>Ocabif est ouvert à tous, étudiants et particuliers : à l'inscription, confirmez votre numéro de téléphone. La vérification de la pièce (carte d'étudiant ou pièce d'identité) n'est demandée que pour le badge, et reste facultative tant que vous restez sous la limite d'annonces.</p>
 
 <ol class="etapes">
   <li class="etape {% if profil.telephone_verifie %}etape-ok{% endif %}">
     <h2>1. Confirmer mon téléphone {% if profil.telephone_verifie %}<span class="badge badge-ok">✔ Fait</span>{% endif %}</h2>
     {% if profil.telephone_verifie %}
       <p>Numéro confirmé : <strong>{{ profil.telephone }}</strong></p>
-      <p class="discret">Vous pouvez publier, contacter les vendeurs et noter. La carte d'étudiant n'est demandée qu'à partir de votre 3<sup>e</sup> publication sans carte.</p>
+      <p class="discret">Vous pouvez publier, contacter les vendeurs et noter. La pièce justificative n'est demandée qu'au-delà de {{ max_sans_carte }} annonces en ligne sans pièce vérifiée.</p>
     {% else %}
       <p>Votre numéro : <strong>{{ profil.telephone }}</strong></p>
       {% if profil.telephone_refuse %}
@@ -70,21 +70,21 @@
   </li>
 
   <li class="etape {% if profil.statut_verification == 'verifie' %}etape-ok{% endif %}">
-    <h2>2. Envoyer ma carte d'étudiant
+    <h2>2. Envoyer ma pièce justificative ({{ piece_libelle }})
       {% if profil.statut_verification == 'verifie' %}<span class="badge badge-ok">✔ Vérifiée</span>
       {% elif profil.statut_verification == 'en_attente' %}<span class="badge badge-warning">⏳ En attente</span>
       {% elif profil.statut_verification == 'refuse' %}<span class="badge badge-danger">Refusée</span>{% endif %}</h2>
     {% if profil.statut_verification == 'verifie' %}
-      <p>Vous êtes <strong>étudiant vérifié</strong>. Votre photo a été supprimée de nos serveurs après contrôle.</p>
+      <p>Vous êtes <strong>{{ profil.badge_verification|lower }}</strong>. Votre photo a été supprimée de nos serveurs après contrôle.</p>
     {% else %}
       {% if profil.statut_verification == 'en_attente' %}
-        <p>Votre carte est en cours de contrôle (en général sous 24 h). Vous pouvez publier : au-delà de 2 annonces publiées sans carte, une carte envoyée est requise.</p>
+        <p>Votre pièce est en cours de contrôle (en général sous 24 h). Vous pouvez publier : au-delà de {{ max_sans_carte }} annonces en ligne sans pièce vérifiée, une pièce envoyée est requise.</p>
       {% elif profil.statut_verification == 'refuse' %}
-        <p class="alerte alerte-error">Votre carte a été refusée : {{ profil.motif_refus }}. Vos annonces sont masquées jusqu'à l'envoi d'une nouvelle photo.</p>
+        <p class="alerte alerte-error">Votre pièce a été refusée : {{ profil.motif_refus }}. Vos annonces sont masquées jusqu'à l'envoi d'une nouvelle photo.</p>
       {% else %}
-        <p class="discret">La carte n'est pas exigée pour commencer : téléphone confirmé, vous avez un accès complet. Au-delà de 2 publications sans carte, une carte envoyée (même en attente) sera requise pour publier.</p>
+        <p class="discret">La pièce n'est pas exigée pour commencer : téléphone confirmé, vous avez un accès complet. Au-delà de {{ max_sans_carte }} annonces en ligne sans pièce vérifiée, une pièce envoyée (même en attente) sera requise pour publier.</p>
       {% endif %}
-      <p class="discret">Envoyez la photo du recto de votre carte, nette et lisible. Elle n'est vue que par l'équipe, <strong>jamais par les autres membres</strong>, et elle est <strong>supprimée dès la validation</strong>. Nous ne gardons que le résultat (« vérifié le … »).</p>
+      <p class="discret">Envoyez la photo du recto de votre pièce, nette et lisible. Elle n'est vue que par l'équipe, <strong>jamais par les autres membres</strong>, elle n'est jamais servie par une URL publique, et elle est <strong>supprimée dès la validation</strong>. Nous ne gardons que le résultat (« vérifié le … »), aucun numéro de pièce n'est enregistré.</p>
       <form method="post" enctype="multipart/form-data" class="formulaire">{% csrf_token %}<input type="hidden" name="etape" value="carte">
         {% include "partials/champ.html" with champ=carte_form.carte %}
         <button class="btn btn-accent" type="submit">{% if profil.statut_verification == 'en_attente' %}Remplacer la photo{% else %}Envoyer ma carte{% endif %}</button>

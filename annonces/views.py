@@ -20,6 +20,14 @@ from avis.services import stats_utilisateur
 from comptes import mesure
 from comptes.decorators import membre_actif_requis
 from comptes.models import Profil
+from comptes.proximite import (
+    SEUIL_ELARGIR,
+    contexte_proximite,
+    filtrer_proximite,
+    sections_accueil,
+    sections_elargies,
+    tri_proximite,
+)
 from demandes.models import Demande, demandes_pour_annonce
 from messagerie.models import Conversation
 
@@ -56,8 +64,12 @@ def _fil_ariane(*elements):
 # ---------- pages publiques ----------
 
 def accueil(request):
-    recentes = Annonce.objects.publiees().complet()[:12]
+    prox = contexte_proximite(request)
     categories = Categorie.objects.filter(parent__isnull=True).prefetch_related("enfants")
+    base = Annonce.objects.publiees().complet()
+    sections = sections_accueil(base, prox) if prox["lieu_connu"] else []
+    if not sections:
+        sections = [{"titre": "Vient d'arriver", "annonces": list(base.order_by("-date_publication")[:12])}]
     jsonld = _jsonld({
         "@context": "https://schema.org", "@type": "WebSite", "name": settings.SITE_NAME, "url": settings.SITE_URL + "/",
         "potentialAction": {
@@ -67,10 +79,10 @@ def accueil(request):
         },
     })
     return render(request, "annonces/accueil.html", {
-        "annonces": recentes, "categories": categories, "jsonld": jsonld,
+        "sections": sections, "annonces": sections[0]["annonces"], "prox": prox, "categories": categories, "jsonld": jsonld,
         "demandes": Demande.objects.visibles().complet()[:6],
-        "meta_title": "Ocabif — Achetez et vendez d'occasion entre étudiants du monde",
-        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : objets neufs et d'occasion entre étudiants du monde. Gratuit et sûr.",
+        "meta_title": "Ocabif — Petites annonces d'occasion près de chez vous",
+        "meta_description": "Livres, matériel, téléphones, vêtements : objets neufs et d'occasion entre membres vérifiés, près de chez vous. Gratuit et sûr.",
         "canonical": _url_absolue("/"),
     })
 
@@ -97,23 +109,37 @@ def _liste(request, categorie=None):
     if d.get("etat"):
         qs = qs.filter(etat=d["etat"])
     if d.get("lieu"):
-        qs = qs.filter(Q(lieu__icontains=d["lieu"]) | Q(ville__icontains=d["lieu"]))
+        qs = qs.filter(Q(lieu__icontains=d["lieu"]) | Q(ville_texte__icontains=d["lieu"]) | Q(ville__nom__icontains=d["lieu"]))
+    prox = contexte_proximite(request)
+    qs = filtrer_proximite(qs, prox)
     tri = d.get("tri")
-    qs = qs.order_by({"prix_asc": "prix", "prix_desc": "-prix"}.get(tri, "-date_publication"))
+    if tri in ("prix_asc", "prix_desc"):
+        qs = qs.order_by("prix" if tri == "prix_asc" else "-prix")
+    else:
+        qs = tri_proximite(qs, prox)  # tri en base : quartier, ville, pays, puis le reste
 
     page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
     filtres_actifs = any(d.get(k) for k in ("q", "prix_min", "prix_max", "etat", "lieu", "tri")) or (
         categorie is None and d.get("categorie")
-    )
+    ) or bool(request.GET.get("portee"))
+
+    # Peu de résultats près de moi : sections élargies clairement titrées (jamais de page vide).
+    elargies = []
+    if prox["lieu_connu"] and page.number == 1 and page.paginator.count < SEUIL_ELARGIR:
+        elargies = sections_elargies(Annonce.objects.publiees().complet(), prox)
+        if not elargies and page.paginator.count == 0:
+            partout = list(Annonce.objects.publiees().complet().order_by("-date_publication")[:6])
+            if partout:
+                elargies = [{"titre": "Rien près de chez vous pour l'instant — nouveautés partout", "annonces": partout}]
 
     if categorie:
-        titre_seo = f"{categorie.nom} d'occasion — annonces entre étudiants du monde | Ocabif"
-        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion, vendues par des étudiants du monde au numéro confirmé."
+        titre_seo = f"{categorie.nom} d'occasion — annonces entre membres vérifiés | Ocabif"
+        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion, vendues par des membres au numéro confirmé."
         chemin = categorie.get_absolute_url()
         ariane = _fil_ariane(("Accueil", "/"), ("Annonces", "/annonces/"), (categorie.nom, chemin))
     else:
-        titre_seo = "Toutes les annonces d'occasion entre étudiants | Ocabif"
-        description = "Parcourez les annonces d'occasion publiées par des étudiants au Mali : livres, électronique, vêtements, mobilier."
+        titre_seo = "Toutes les annonces d'occasion entre membres vérifiés | Ocabif"
+        description = "Parcourez les annonces d'occasion publiées près de chez vous : livres, électronique, vêtements, mobilier."
         chemin = "/annonces/"
         ariane = _fil_ariane(("Accueil", "/"), ("Annonces", chemin))
     if request.GET.get("q"):
@@ -121,7 +147,7 @@ def _liste(request, categorie=None):
     canonical = _url_absolue(chemin) + (f"?page={page.number}" if page.number > 1 and not filtres_actifs else "")
 
     return render(request, "annonces/liste.html", {
-        "page": page, "form": form, "categorie": categorie,
+        "page": page, "form": form, "categorie": categorie, "prox": prox, "elargies": elargies,
         "categories": Categorie.objects.filter(parent__isnull=True).prefetch_related("enfants"),
         "total": page.paginator.count,
         "robots": "noindex,follow" if filtres_actifs else "index,follow",
@@ -183,7 +209,7 @@ def detail(request, slug, pk):
         "annonce": annonce, "photos": photos, "proprietaire": proprietaire, "conversation": conversation,
         "moyenne": moyenne, "nb_avis": nb_avis,
         "similaires": Annonce.objects.publiees().complet().filter(categorie=annonce.categorie).exclude(pk=pk)[:4],
-        "meta_title": f"{statut_txt}{annonce.titre} — {prix_txt} | {etat_txt} à {annonce.ville} | Ocabif",
+        "meta_title": f"{statut_txt}{annonce.titre} — {prix_txt} | {etat_txt} à {annonce.ville_libelle} | Ocabif",
         "meta_description": annonce.description_courte, "canonical": canonical,
         "og_image": _url_absolue(reverse("annonces:apercu", args=[annonce.pk])), "og_type": "product",
         "demandes_liees": demandes_pour_annonce(annonce) if proprietaire and annonce.est_publiee else [],
@@ -257,12 +283,13 @@ def _traiter_formulaire(request, form, annonce=None):
             elif profil.verif_provisoire_expiree:
                 messages.warning(request, "Le délai de 24 h est écoulé : confirmez votre téléphone pour publier.")
             elif profil.statut_verification == Profil.REFUSE:
-                messages.warning(request, "Votre carte d'étudiant a été refusée : envoyez une nouvelle photo pour publier de nouveau.")
+                messages.warning(request, "Votre pièce justificative a été refusée : envoyez une nouvelle photo pour publier de nouveau.")
             else:
+                piece = "votre carte d'étudiant" if profil.type_compte == Profil.ETUDIANT else "votre pièce d'identité"
                 messages.warning(
                     request,
-                    f"Vous avez déjà publié {settings.PUB_SANS_CARTE_MAX} annonces sans carte : envoyez votre carte d'étudiant "
-                    "(même en attente de validation) pour publier à nouveau. L'annonce reste en brouillon.",
+                    f"Vous avez atteint la limite de {settings.ANNONCES_SANS_CARTE_MAX} annonces en ligne sans pièce vérifiée : "
+                    f"envoyez {piece} (même en attente de validation) pour publier à nouveau. L'annonce reste en brouillon.",
                 )
         elif not objet.photos.exists():
             messages.warning(request, "Ajoutez au moins une photo pour publier. L'annonce reste en brouillon.")
@@ -270,7 +297,6 @@ def _traiter_formulaire(request, form, annonce=None):
             messages.error(request, "Cette annonce est suspendue par la modération.")
         else:
             objet.publier()
-            profil.noter_publication()
             if not Annonce.objects.filter(vendeur=request.user, statut=Annonce.PUBLIEE).exclude(pk=objet.pk).exists():
                 mesure.enregistrer_evenement(request.user, "annonce")  # première annonce publiée
             if profil.telephone_verifie:
@@ -289,7 +315,7 @@ def _traiter_formulaire(request, form, annonce=None):
 
 @login_required
 def creer(request):
-    form = AnnonceForm(request.POST or None)
+    form = AnnonceForm(request.POST or None, profil=request.user.profil)
     if request.method == "POST":
         reponse = _traiter_formulaire(request, form)
         if reponse:
@@ -305,7 +331,7 @@ def modifier(request, pk):
     if annonce.statut == Annonce.VENDUE:
         messages.info(request, "Une annonce vendue ne peut plus être modifiée.")
         return redirect("annonces:mes_annonces")
-    form = AnnonceForm(request.POST or None, instance=annonce)
+    form = AnnonceForm(request.POST or None, instance=annonce, profil=request.user.profil)
     if request.method == "POST":
         reponse = _traiter_formulaire(request, form, annonce)
         if reponse:
@@ -347,8 +373,8 @@ def publier(request, pk):
     elif not request.user.profil.peut_publier:
         messages.warning(
             request,
-            "Publication impossible : confirmez votre téléphone, ou envoyez votre carte d'étudiant "
-            "(2 publications sans carte maximum).",
+            "Publication impossible : confirmez votre téléphone, ou envoyez votre pièce justificative "
+            f"({settings.ANNONCES_SANS_CARTE_MAX} annonces en ligne sans pièce vérifiée maximum).",
         )
         return redirect("comptes:verification")
     elif not annonce.photos.exists():
@@ -356,7 +382,6 @@ def publier(request, pk):
         return redirect("annonces:modifier", pk=pk)
     else:
         annonce.publier()
-        request.user.profil.noter_publication()
         if not Annonce.objects.filter(vendeur=request.user, statut=Annonce.PUBLIEE).exclude(pk=annonce.pk).exists():
             mesure.enregistrer_evenement(request.user, "annonce")  # première annonce publiée
         return redirect("annonces:publiee", pk=pk)

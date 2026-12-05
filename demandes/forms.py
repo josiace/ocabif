@@ -2,30 +2,60 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from annonces.models import Categorie
+from comptes.lieux_forms import ChampsLieuMixin
 
 from .models import Demande
 
 CLASSE = {"class": "champ"}
 
 
-class DemandeForm(forms.ModelForm):
+class DemandeForm(ChampsLieuMixin, forms.ModelForm):
+    # « Je cherche » : le quartier aide à préciser, il n'est jamais obligatoire.
+    quartier_facultatif_toujours = True
+
     class Meta:
         model = Demande
-        fields = ["titre", "categorie", "description", "budget_max", "ville", "lieu"]
+        fields = ["titre", "categorie", "description", "budget_max"]
         widgets = {
             "titre": forms.TextInput(attrs={**CLASSE, "placeholder": "Ex. Atlas d'anatomie Netter, édition récente"}),
             "categorie": forms.Select(attrs=CLASSE),
             "description": forms.Textarea(attrs={**CLASSE, "rows": 5, "placeholder": "Précisez : édition, état accepté, marque, taille, urgence…"}),
             "budget_max": forms.NumberInput(attrs={**CLASSE, "min": 0, "step": 500, "inputmode": "numeric"}),
-            "ville": forms.TextInput(attrs=CLASSE),
-            "lieu": forms.TextInput(attrs={**CLASSE, "placeholder": "Ex. FMOS, Badalabougou, cité universitaire"}),
         }
-        labels = {"lieu": "Quartier ou campus (facultatif)", "budget_max": "Budget maximum en FCFA (facultatif)"}
+        labels = {"budget_max": "Budget maximum en FCFA (facultatif)"}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, profil=None, **kwargs):
+        self.profil = profil
         super().__init__(*args, **kwargs)
         self.fields["categorie"].queryset = Categorie.objects.select_related("parent").order_by("parent__ordre", "ordre", "nom")
         self.fields["categorie"].empty_label = "Choisir une catégorie"
+        if self.instance.pk and self.instance.ville_id:
+            actuel = (
+                self.instance.pays_id and self.instance.pays.code,
+                self.instance.ville_id, self.instance.quartier_id,
+            )
+        elif self.profil is not None:
+            actuel = (
+                self.profil.pays_id and self.profil.pays.code,
+                self.profil.ville_id, self.profil.quartier_id,
+            )
+        else:
+            actuel = None
+        if actuel and actuel[1]:
+            self.initial.setdefault("pays", actuel[0])
+            self.initial.setdefault("ville", str(actuel[1]))
+            if actuel[2]:
+                self.initial.setdefault("quartier", str(actuel[2]))
+        self._construire_listes(actuel)
+
+    def save(self, commit=True):
+        objet = super().save(commit=False)
+        objet.pays = self.cleaned_data.get("pays_obj")
+        objet.ville = self.cleaned_data.get("ville_obj")
+        objet.quartier = self.cleaned_data.get("quartier_obj")
+        if commit:
+            objet.save()
+        return objet
 
     def clean_titre(self):
         titre = " ".join(self.cleaned_data["titre"].split())

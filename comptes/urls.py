@@ -8,6 +8,7 @@ app_name = "comptes"
 
 urlpatterns = [
     path("inscription/", views.inscription, name="inscription"),
+    path("choisir-lieu/", views.choisir_lieu, name="choisir_lieu"),
     path("connexion/", views.Connexion.as_view(), name="connexion"),
     path("deconnexion/", LogoutView.as_view(), name="deconnexion"),
     path("compte/", views.mon_compte, name="mon_compte"),
@@ -31,6 +32,8 @@ urlpatterns = [
     # Gestion (équipe)
     path("gestion/", views.gestion, name="gestion"),
     path("gestion/validations/", views.gestion_validations, name="gestion_validations"),
+    path("gestion/listes/", views.gestion_listes, name="gestion_listes"),
+    path("gestion/listes/<str:type_lieu>/<int:pk>/valider/", views.valider_lieu, name="valider_lieu"),
     path("gestion/validations/<int:pk>/carte/", views.carte_image, name="carte_image"),
     path("gestion/validations/<int:pk>/valider/", views.valider, name="valider"),
     path("gestion/validations/<int:pk>/refuser/", views.refuser, name="refuser"),

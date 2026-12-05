@@ -13,6 +13,13 @@ from annonces.apercu import apercu_texte
 from annonces.models import Annonce, Categorie
 from annonces.views import _fil_ariane, _jsonld, _url_absolue
 from comptes.decorators import membre_actif_requis, telephone_requis
+from comptes.proximite import (
+    SEUIL_ELARGIR,
+    contexte_proximite,
+    filtrer_proximite,
+    sections_elargies,
+    tri_proximite,
+)
 from messagerie.models import Conversation
 from messagerie.views import _envoyer, _trop_de_messages
 from avis.services import stats_utilisateur
@@ -38,15 +45,26 @@ def liste(request):
             qs = qs.filter(categorie_id__in=categorie.ids_avec_enfants())
     for mot in (d.get("q") or "").split():
         qs = qs.filter(Q(titre__icontains=mot) | Q(description__icontains=mot))
+    prox = contexte_proximite(request)
+    qs = filtrer_proximite(qs, prox)
+    qs = tri_proximite(qs, prox, champ_date="-date_creation")  # tri en base : quartier, ville, pays
     page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
-    filtres_actifs = bool(d.get("q") or categorie)
+    filtres_actifs = bool(d.get("q") or categorie or request.GET.get("portee"))
+    elargies = []
+    if prox["lieu_connu"] and page.number == 1 and page.paginator.count < SEUIL_ELARGIR:
+        elargies = sections_elargies(Demande.objects.visibles().complet(), prox, champ_date="-date_creation")
+        if not elargies and page.paginator.count == 0:
+            partout = list(Demande.objects.visibles().complet().order_by("-date_creation")[:6])
+            if partout:
+                elargies = [{"titre": "Aucune recherche près de chez vous — ailleurs", "annonces": partout}]
     chemin = "/je-cherche/"
     return render(request, "demandes/liste.html", {
         "page": page, "total": page.paginator.count, "categorie": categorie, "filtres_actifs": filtres_actifs,
+        "prox": prox, "elargies": elargies,
         "categories": Categorie.objects.filter(parent__isnull=True),
         "robots": "noindex,follow" if filtres_actifs else "index,follow",
-        "meta_title": "Je cherche : demandes d'étudiants à Bamako | Ocabif",
-        "meta_description": "Livres, matériel, téléphones… les étudiants de Bamako publient ce qu'ils cherchent. Vous l'avez ? Proposez votre objet en deux clics.",
+        "meta_title": "Je cherche : demandes d'objets près de chez vous | Ocabif",
+        "meta_description": "Livres, matériel, téléphones… les membres publient ce qu'ils cherchent près de chez eux. Vous l'avez ? Proposez votre objet en deux clics.",
         "canonical": _url_absolue(chemin) + (f"?page={page.number}" if page.number > 1 and not filtres_actifs else ""),
         "jsonld": _jsonld(_fil_ariane(("Accueil", "/"), ("Je cherche", chemin))),
     })
@@ -80,7 +98,7 @@ def detail(request, slug, pk):
         "annonces_possibles": annonces_possibles, "deja_proposees": len(deja_proposees),
         "moyenne": moyenne, "nb_avis": nb_avis,
         "nb_propositions": demande.propositions.count() if proprietaire else 0,
-        "meta_title": f"Je cherche : {demande.titre}{budget} | {demande.ville} | Ocabif",
+        "meta_title": f"Je cherche : {demande.titre}{budget} | {demande.ville_libelle} | Ocabif",
         "meta_description": demande.description_courte, "canonical": canonical,
         "og_image": _url_absolue(f"/je-cherche/{demande.pk}/apercu.jpg"),
         "robots": (
@@ -96,7 +114,7 @@ def apercu(request, pk):
     demande = get_object_or_404(Demande.objects.complet(), pk=pk)
     if demande.statut == Demande.SUSPENDUE or (demande.auteur.profil.annonces_masquees and not request.user.is_staff):
         raise Http404
-    image = apercu_texte("JE CHERCHE", demande.titre, demande.budget_txt and f"Budget : {demande.budget_txt}", f"{demande.ville} · Ocabif")
+    image = apercu_texte("JE CHERCHE", demande.titre, demande.budget_txt and f"Budget : {demande.budget_txt}", f"{demande.ville_libelle} · Ocabif")
     return HttpResponse(image, content_type="image/jpeg")
 
 
@@ -115,7 +133,7 @@ def creer(request):
         messages.warning(request, f"Vous avez déjà {actives} recherches en cours. Marquez-en une comme trouvée ou supprimez-en une.")
         return redirect("demandes:mes_demandes")
     initial = {"titre": request.GET.get("titre", "")[:120]}
-    form = DemandeForm(request.POST or None, initial=initial)
+    form = DemandeForm(request.POST or None, initial=initial, profil=request.user.profil)
     if request.method == "POST" and form.is_valid():
         demande = form.save(commit=False)
         demande.auteur = request.user
@@ -130,7 +148,7 @@ def modifier(request, pk):
     if demande.statut == Demande.SUSPENDUE:
         messages.error(request, "Cette recherche est suspendue par la modération.")
         return redirect("demandes:mes_demandes")
-    form = DemandeForm(request.POST or None, instance=demande)
+    form = DemandeForm(request.POST or None, instance=demande, profil=request.user.profil)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Recherche mise à jour.")

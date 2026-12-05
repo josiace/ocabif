@@ -82,8 +82,20 @@ class Annonce(models.Model):
     prix = models.PositiveIntegerField("prix (FCFA)", help_text="En francs CFA. 0 = gratuit.")
     negociable = models.BooleanField("prix négociable", default=False)
     etat = models.CharField("état", max_length=10, choices=ETATS, default="bon")
-    ville = models.CharField(max_length=60, default="Bamako")
-    lieu = models.CharField("quartier / campus", max_length=100, blank=True)
+    # Lieu structuré : pays, ville et quartier liés aux listes (jamais d'adresse exacte ni de GPS).
+    pays = models.ForeignKey(
+        "comptes.Pays", null=True, blank=True, on_delete=models.PROTECT, related_name="annonces"
+    )
+    ville = models.ForeignKey(
+        "comptes.Ville", null=True, blank=True, on_delete=models.PROTECT, related_name="annonces"
+    )
+    quartier = models.ForeignKey(
+        "comptes.Quartier", null=True, blank=True, on_delete=models.PROTECT, related_name="annonces"
+    )
+    # Anciennes valeurs en texte libre, conservées pour les annonces dont la ville/quartier
+    # n'ont pas été reconnues lors de la migration (voir la commande lieux_non_reconnus).
+    ville_texte = models.CharField(max_length=60, blank=True, default="")
+    lieu = models.CharField("quartier / campus (ancien)", max_length=100, blank=True)
     statut = models.CharField(max_length=12, choices=STATUTS, default=BROUILLON, db_index=True)
     motif_suspension = models.CharField(max_length=20, blank=True)
     vues = models.PositiveIntegerField(default=0)
@@ -96,13 +108,18 @@ class Annonce(models.Model):
 
     class Meta:
         ordering = ["-date_publication", "-date_creation"]
-        indexes = [models.Index(fields=["statut", "-date_publication"])]
+        indexes = [
+            models.Index(fields=["statut", "-date_publication"]),
+            models.Index(fields=["statut", "quartier"]),
+            models.Index(fields=["statut", "ville"]),
+            models.Index(fields=["statut", "pays"]),
+        ]
 
     def __str__(self):
         return self.titre
 
     def save(self, *args, **kwargs):
-        self.slug = slugify(f"{self.titre} {self.ville}")[:150].strip("-") or "annonce"
+        self.slug = slugify(f"{self.titre} {self.ville_libelle}")[:150].strip("-") or "annonce"
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
@@ -139,10 +156,31 @@ class Annonce(models.Model):
         texte = " ".join(self.description.split())
         return texte if len(texte) <= 155 else texte[:152].rstrip() + "…"
 
+    # --- lieu affiché ---
+    @property
+    def ville_libelle(self):
+        """Nom de la ville liée, ou l'ancien texte libre si la ville n'a pas été reconnue."""
+        if self.ville_id:
+            return self.ville.nom
+        return self.ville_texte
+
+    @property
+    def quartier_libelle(self):
+        if self.quartier_id:
+            return self.quartier.nom
+        return self.lieu
+
+    @property
+    def lieu_affiche(self):
+        """« Quartier, Ville » (jamais d'adresse exacte) ; retombe sur les anciens textes libres."""
+        if not self.ville_id and not self.ville_texte:
+            return self.quartier_libelle
+        return f"{self.quartier_libelle}, {self.ville_libelle}" if self.quartier_libelle else self.ville_libelle
+
     @property
     def texte_partage(self):
         prix = "gratuit" if self.prix == 0 else f"{self.prix:,}".replace(",", " ") + " FCFA"
-        return f"{self.titre} — {prix} à {self.ville}. À voir sur Ocabif :"
+        return f"{self.titre} — {prix} à {self.ville_libelle}. À voir sur Ocabif :"
 
 
 class PhotoAnnonce(models.Model):
