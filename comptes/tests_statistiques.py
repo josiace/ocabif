@@ -122,6 +122,9 @@ class DateConfirmationTests(TestCase):
 
     def test_admin_valider_renseigne_la_date(self):
         from django.contrib import admin as dj_admin
+        from django.contrib.auth.models import AnonymousUser
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.test import RequestFactory
 
         staff_user = creer_membre(email="admin-date@example.com", staff=True)
         membre = creer_membre()
@@ -129,7 +132,10 @@ class DateConfirmationTests(TestCase):
         profil.telephone_verifie = True
         profil.save(update_fields=["telephone_verifie"])
         modele_admin = dj_admin.site._registry[Profil]
-        requete = type("Requete", (), {"user": staff_user, "message_user": lambda *a, **k: None})()
+        requete = RequestFactory().post("/")
+        requete.user = AnonymousUser()
+        setattr(requete, "session", {})
+        setattr(requete, "_messages", FallbackStorage(requete))
         modele_admin.valider(requete, Profil.objects.filter(pk=profil.pk))
         profil.refresh_from_db()
         self.assertIsNotNone(profil.date_confirmation_telephone)
