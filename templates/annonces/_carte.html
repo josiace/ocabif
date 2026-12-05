@@ -12,7 +12,7 @@
     <div class="carte-corps">
       <p class="carte-prix">{% prix_local annonce.prix %}</p>
       <h3 class="carte-titre">{{ annonce.titre }}</h3>
-      <p class="carte-meta"><span>{{ annonce.get_etat_display }}</span><span>{% icone "map-pin" %}{{ annonce.lieu|default:annonce.ville }}</span></p>
+      <p class="carte-meta"><span>{{ annonce.get_etat_display }}</span><span>{% icone "map-pin" %}{{ annonce.lieu_affiche }}</span></p>
       <p class="carte-vendeur"><span class="avatar" aria-hidden="true">{{ annonce.vendeur.first_name|initiale }}</span>{{ annonce.vendeur.profil.nom_public }}{% if annonce.vendeur.profil.est_verifie %}<span class="verifie" title="{{ annonce.vendeur.profil.badge_verification }}">{% icone "badge-check" %}<span class="sr">{{ annonce.vendeur.profil.badge_verification }}</span></span>{% endif %}</p>
     </div>
   </a>

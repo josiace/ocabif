@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.utils import timezone
 
 from . import moderation
-from .models import CanalVerification, DemandeVerification, Filiere, Pays, Profil, Signalement, Ville
+from .models import CanalVerification, DemandeVerification, Filiere, Pays, Profil, Quartier, Signalement, Ville
 
 
 @admin.register(Pays)
@@ -13,21 +13,29 @@ class PaysAdmin(admin.ModelAdmin):
 
 @admin.register(Ville)
 class VilleAdmin(admin.ModelAdmin):
-    list_display = ("nom", "pays")
-    list_filter = ("pays",)
+    list_display = ("nom", "pays", "validee")
+    list_filter = ("pays", "validee")
     search_fields = ("nom",)
+
+
+@admin.register(Quartier)
+class QuartierAdmin(admin.ModelAdmin):
+    list_display = ("nom", "ville", "validee")
+    list_filter = ("ville__pays", "ville", "validee")
+    search_fields = ("nom", "ville__nom")
 
 
 @admin.register(Filiere)
 class FiliereAdmin(admin.ModelAdmin):
-    list_display = ("nom",)
+    list_display = ("nom", "validee")
+    list_filter = ("validee",)
     search_fields = ("nom",)
 
 
 @admin.register(Profil)
 class ProfilAdmin(admin.ModelAdmin):
-    list_display = ("utilisateur", "telephone", "telephone_verifie", "filiere", "pays", "ville", "statut_verification", "suspendu", "avertissements", "date_inscription")
-    list_filter = ("statut_verification", "telephone_verifie", "suspendu", "pays", "filiere")
+    list_display = ("utilisateur", "telephone", "telephone_verifie", "filiere", "pays", "ville", "quartier", "statut_verification", "suspendu", "avertissements", "date_inscription")
+    list_filter = ("statut_verification", "telephone_verifie", "suspendu", "pays", "ville", "filiere")
     search_fields = ("utilisateur__email", "utilisateur__first_name", "utilisateur__last_name", "telephone")
     readonly_fields = ("date_inscription", "date_soumission", "date_validation", "date_suspension", "carte")
     actions = ["valider", "suspendre", "lever_suspension"]

@@ -80,7 +80,7 @@ def detail(request, slug, pk):
         "annonces_possibles": annonces_possibles, "deja_proposees": len(deja_proposees),
         "moyenne": moyenne, "nb_avis": nb_avis,
         "nb_propositions": demande.propositions.count() if proprietaire else 0,
-        "meta_title": f"Je cherche : {demande.titre}{budget} | {demande.ville} | Ocabif",
+        "meta_title": f"Je cherche : {demande.titre}{budget} | {demande.ville_libelle} | Ocabif",
         "meta_description": demande.description_courte, "canonical": canonical,
         "og_image": _url_absolue(f"/je-cherche/{demande.pk}/apercu.jpg"),
         "robots": (
@@ -96,7 +96,7 @@ def apercu(request, pk):
     demande = get_object_or_404(Demande.objects.complet(), pk=pk)
     if demande.statut == Demande.SUSPENDUE or (demande.auteur.profil.annonces_masquees and not request.user.is_staff):
         raise Http404
-    image = apercu_texte("JE CHERCHE", demande.titre, demande.budget_txt and f"Budget : {demande.budget_txt}", f"{demande.ville} · Ocabif")
+    image = apercu_texte("JE CHERCHE", demande.titre, demande.budget_txt and f"Budget : {demande.budget_txt}", f"{demande.ville_libelle} · Ocabif")
     return HttpResponse(image, content_type="image/jpeg")
 
 
@@ -115,7 +115,7 @@ def creer(request):
         messages.warning(request, f"Vous avez déjà {actives} recherches en cours. Marquez-en une comme trouvée ou supprimez-en une.")
         return redirect("demandes:mes_demandes")
     initial = {"titre": request.GET.get("titre", "")[:120]}
-    form = DemandeForm(request.POST or None, initial=initial)
+    form = DemandeForm(request.POST or None, initial=initial, profil=request.user.profil)
     if request.method == "POST" and form.is_valid():
         demande = form.save(commit=False)
         demande.auteur = request.user
@@ -130,7 +130,7 @@ def modifier(request, pk):
     if demande.statut == Demande.SUSPENDUE:
         messages.error(request, "Cette recherche est suspendue par la modération.")
         return redirect("demandes:mes_demandes")
-    form = DemandeForm(request.POST or None, instance=demande)
+    form = DemandeForm(request.POST or None, instance=demande, profil=request.user.profil)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Recherche mise à jour.")

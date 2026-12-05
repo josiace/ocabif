@@ -15,7 +15,7 @@ from demandes.models import Demande
 from demandes.sitemaps import DemandesSitemap
 from messagerie.models import Conversation, Message
 
-from .testutils import creer_annonce, creer_membre, donnees_inscription, image_test
+from .testutils import creer_annonce, creer_membre, donnees_inscription, donnees_lieu, image_test
 
 MOT_DE_PASSE = "motdepasse-solide-42"
 
@@ -243,7 +243,7 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         # Modification + republication : pas de comptage supplémentaire, pas de blocage, pas de brouillon.
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
             "titre": "Sac à dos renforcé", "categorie": cat.pk, "description": "Description détaillée de l'objet.", "prix": 9000,
-            "etat": "bon", "ville": "Bamako", "action": "publier",
+            "etat": "bon", **donnees_lieu(), "action": "publier",
         })
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
@@ -255,7 +255,7 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         u.profil.refresh_from_db()
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
             "titre": "Sac à dos ultime", "categorie": cat.pk, "description": "Description détaillée de l'objet.", "prix": 9000,
-            "etat": "bon", "ville": "Bamako", "action": "publier",
+            "etat": "bon", **donnees_lieu(), "action": "publier",
         })
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
@@ -450,7 +450,7 @@ class Point3PhotosAnnonceEnLigneTests(TestCase):
         cat = annonce.categorie
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
             "titre": "Casque de moto intégral", "categorie": cat.pk, "description": "Description détaillée de l'objet.",
-            "prix": 9000, "etat": "bon", "ville": "Bamako", "action": "publier", "supprimer_photos": [p1.pk],
+            "prix": 9000, "etat": "bon", **donnees_lieu(), "action": "publier", "supprimer_photos": [p1.pk],
         })
         self.assertEqual(r.status_code, 200)
         self.assertIn("__all__", r.context["form"].errors)

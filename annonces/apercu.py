@@ -98,7 +98,7 @@ def apercu_annonce(annonce):
     """Photo de couverture recadrée + bandeau avec le prix et le titre ; carte texte s'il n'y a pas de photo."""
     prix = "Gratuit" if annonce.prix == 0 else f"{annonce.prix:,}".replace(",", " ") + " FCFA"
     badge = "VENDU" if annonce.est_vendue else "EN VENTE"
-    pied = f"{annonce.ville} · Ocabif"
+    pied = f"{annonce.ville_libelle} · Ocabif"
     photo = annonce.couverture
     if photo is None:
         return apercu_texte(badge, annonce.titre, prix, pied)

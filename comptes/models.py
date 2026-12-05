@@ -51,6 +51,11 @@ class Ville(models.Model):
 
     pays = models.ForeignKey(Pays, on_delete=models.PROTECT, related_name="villes")
     nom = models.CharField(max_length=60)
+    validee = models.BooleanField(
+        "validée", default=False, db_index=True,
+        help_text="Les villes préremplies sont validées. Une ville ajoutée via « Autre » n'est visible des autres "
+                  "membres qu'après validation par l'équipe (le membre qui l'a choisie la garde).",
+    )
 
     class Meta:
         ordering = ["nom"]
@@ -62,10 +67,36 @@ class Ville(models.Model):
         return f"{self.nom} ({self.pays.nom})"
 
 
+class Quartier(models.Model):
+    """Quartiers d'une ville : préremplis pour Bamako, enrichis via « Autre » après validation."""
+
+    ville = models.ForeignKey(Ville, on_delete=models.PROTECT, related_name="quartiers")
+    nom = models.CharField(max_length=80)
+    validee = models.BooleanField(
+        "validé", default=False, db_index=True,
+        help_text="Les quartiers préremplis sont validés. Un quartier ajouté via « Autre » n'est visible des "
+                  "autres membres qu'après validation par l'équipe.",
+    )
+
+    class Meta:
+        ordering = ["nom"]
+        constraints = [models.UniqueConstraint(fields=["ville", "nom"], name="quartier_unique_par_ville")]
+        verbose_name = "quartier"
+        verbose_name_plural = "quartiers"
+
+    def __str__(self):
+        return f"{self.nom} ({self.ville.nom})"
+
+
 class Filiere(models.Model):
     """Filières / établissements : liste de départ, enrichie par les inscriptions « Autre »."""
 
     nom = models.CharField(max_length=80, unique=True)
+    validee = models.BooleanField(
+        "validée", default=False, db_index=True,
+        help_text="Les filières préremplies sont validées. Une filière ajoutée via « Autre » n'est visible des "
+                  "autres membres qu'après validation par l'équipe.",
+    )
 
     class Meta:
         ordering = ["nom"]
@@ -142,6 +173,7 @@ class Profil(models.Model):
     faculte = models.CharField("faculté / établissement (ancien)", max_length=20, choices=FACULTES, blank=True)
     pays = models.ForeignKey(Pays, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
     ville = models.ForeignKey(Ville, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
+    quartier = models.ForeignKey(Quartier, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
     filiere = models.ForeignKey(Filiere, null=True, blank=True, on_delete=models.PROTECT, related_name="profils")
     statut_verification = models.CharField(max_length=12, choices=STATUTS, default=INCOMPLET, db_index=True)
     type_verification = models.CharField(max_length=20, default="etudiant")

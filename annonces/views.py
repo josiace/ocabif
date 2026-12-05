@@ -97,7 +97,7 @@ def _liste(request, categorie=None):
     if d.get("etat"):
         qs = qs.filter(etat=d["etat"])
     if d.get("lieu"):
-        qs = qs.filter(Q(lieu__icontains=d["lieu"]) | Q(ville__icontains=d["lieu"]))
+        qs = qs.filter(Q(lieu__icontains=d["lieu"]) | Q(ville_texte__icontains=d["lieu"]) | Q(ville__nom__icontains=d["lieu"]))
     tri = d.get("tri")
     qs = qs.order_by({"prix_asc": "prix", "prix_desc": "-prix"}.get(tri, "-date_publication"))
 
@@ -183,7 +183,7 @@ def detail(request, slug, pk):
         "annonce": annonce, "photos": photos, "proprietaire": proprietaire, "conversation": conversation,
         "moyenne": moyenne, "nb_avis": nb_avis,
         "similaires": Annonce.objects.publiees().complet().filter(categorie=annonce.categorie).exclude(pk=pk)[:4],
-        "meta_title": f"{statut_txt}{annonce.titre} — {prix_txt} | {etat_txt} à {annonce.ville} | Ocabif",
+        "meta_title": f"{statut_txt}{annonce.titre} — {prix_txt} | {etat_txt} à {annonce.ville_libelle} | Ocabif",
         "meta_description": annonce.description_courte, "canonical": canonical,
         "og_image": _url_absolue(reverse("annonces:apercu", args=[annonce.pk])), "og_type": "product",
         "demandes_liees": demandes_pour_annonce(annonce) if proprietaire and annonce.est_publiee else [],
@@ -289,7 +289,7 @@ def _traiter_formulaire(request, form, annonce=None):
 
 @login_required
 def creer(request):
-    form = AnnonceForm(request.POST or None)
+    form = AnnonceForm(request.POST or None, profil=request.user.profil)
     if request.method == "POST":
         reponse = _traiter_formulaire(request, form)
         if reponse:
@@ -305,7 +305,7 @@ def modifier(request, pk):
     if annonce.statut == Annonce.VENDUE:
         messages.info(request, "Une annonce vendue ne peut plus être modifiée.")
         return redirect("annonces:mes_annonces")
-    form = AnnonceForm(request.POST or None, instance=annonce)
+    form = AnnonceForm(request.POST or None, instance=annonce, profil=request.user.profil)
     if request.method == "POST":
         reponse = _traiter_formulaire(request, form, annonce)
         if reponse:

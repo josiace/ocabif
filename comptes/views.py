@@ -24,7 +24,7 @@ from demandes.models import Demande
 from . import moderation
 from .statistiques import activite_30_jours
 from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
-from .models import CanalVerification, CodeVerification, DemandeVerification, EvenementGrowth, Profil, Signalement, VisiteJour
+from .models import CanalVerification, CodeVerification, DemandeVerification, EvenementGrowth, Filiere, Profil, Quartier, Signalement, Ville, VisiteJour
 from . import mesure
 
 User = get_user_model()
@@ -241,6 +241,7 @@ def gestion(request):
         ).count(),
         "nb_signalements": Signalement.objects.filter(statut=Signalement.NOUVEAU).count(),
         "nb_alertes": len(moderation.utilisateurs_a_surveiller()),
+        "nb_listes": Ville.objects.filter(validee=False).count() + Quartier.objects.filter(validee=False).count() + Filiere.objects.filter(validee=False).count(),
         "nb_membres": User.objects.count(),
         "nb_annonces": Annonce.objects.publiees().count(),
         "nb_ventes": Vente.objects.filter(annulee=False).count(),
@@ -253,6 +254,32 @@ def gestion(request):
 def gestion_validations(request):
     profils = Profil.objects.filter(statut_verification=Profil.EN_ATTENTE).select_related("utilisateur").order_by("date_soumission")
     return render(request, "comptes/gestion/validations.html", {"profils": profils, "form": RefusForm(), "meta_title": "Validations"})
+
+
+@staff_requis
+def gestion_listes(request):
+    """Villes, quartiers et filières ajoutés via « Autre » : à valider avant d'être visibles de tous."""
+    villes = Ville.objects.filter(validee=False).select_related("pays").order_by("pays__nom", "nom")
+    quartiers = Quartier.objects.filter(validee=False).select_related("ville__pays").order_by("ville__nom", "nom")
+    filieres = Filiere.objects.filter(validee=False).order_by("nom")
+    return render(request, "comptes/gestion/listes.html", {
+        "villes": villes, "quartiers": quartiers, "filieres": filieres, "meta_title": "Listes à valider",
+    })
+
+
+@staff_requis
+@require_POST
+def valider_lieu(request, type_lieu, pk):
+    """Valide une ville, un quartier ou une filière proposée par un membre (« Autre »)."""
+    modeles = {"ville": Ville, "quartier": Quartier, "filiere": Filiere}
+    modele = modeles.get(type_lieu)
+    if modele is None:
+        raise Http404
+    objet = get_object_or_404(modele, pk=pk)
+    objet.validee = True
+    objet.save(update_fields=["validee"])
+    messages.success(request, f"« {objet.nom} » est validé(e) : proposé(e) à tous les membres.")
+    return redirect("comptes:gestion_listes")
 
 
 @staff_requis

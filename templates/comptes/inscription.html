@@ -19,14 +19,20 @@
     </fieldset>
     {% include "partials/champ.html" with champ=form.pays %}
     {% include "partials/champ.html" with champ=form.ville %}
-    <div class="groupe{% if form.ville_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_ville" hidden>
+    <div class="groupe{% if form.ville_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_ville">
       <label for="{{ form.ville_autre.id_for_label }}">{{ form.ville_autre.label }}</label>
       {{ form.ville_autre }}
       {% for erreur in form.ville_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
     </div>
+    {% include "partials/champ.html" with champ=form.quartier %}
+    <div class="groupe{% if form.quartier_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_quartier">
+      <label for="{{ form.quartier_autre.id_for_label }}">{{ form.quartier_autre.label }}</label>
+      {{ form.quartier_autre }}
+      {% for erreur in form.quartier_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </div>
     <div id="bloc-filiere" data-requis-si="etudiant">
       {% include "partials/champ.html" with champ=form.filiere %}
-      <div class="groupe{% if form.filiere_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_filiere" hidden>
+      <div class="groupe{% if form.filiere_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_filiere">
         <label for="{{ form.filiere_autre.id_for_label }}">{{ form.filiere_autre.label }}</label>
         {{ form.filiere_autre }}
         {% for erreur in form.filiere_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
@@ -40,6 +46,7 @@
     </div>
     <button class="btn btn-accent btn-plein" type="submit">Créer mon compte</button>
   </form>
+  <script type="application/json" id="donnees-lieux">{{ form.donnees_lieux_json }}</script>
   <p>Déjà inscrit(e) ? <a href="{% url 'comptes:connexion' %}">Se connecter</a></p>
 </section>
 {% endblock %}

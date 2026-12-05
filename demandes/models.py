@@ -34,8 +34,19 @@ class Demande(models.Model):
     slug = models.SlugField(max_length=160, blank=True, editable=False)
     description = models.TextField(max_length=1000)
     budget_max = models.PositiveIntegerField("budget maximum (FCFA)", null=True, blank=True, help_text="Facultatif. En francs CFA.")
-    ville = models.CharField(max_length=60, default="Bamako")
-    lieu = models.CharField("quartier / campus", max_length=100, blank=True)
+    # Lieu structuré : pays, ville et quartier (jamais d'adresse exacte ni de GPS).
+    pays = models.ForeignKey(
+        "comptes.Pays", null=True, blank=True, on_delete=models.PROTECT, related_name="demandes"
+    )
+    ville = models.ForeignKey(
+        "comptes.Ville", null=True, blank=True, on_delete=models.PROTECT, related_name="demandes"
+    )
+    quartier = models.ForeignKey(
+        "comptes.Quartier", null=True, blank=True, on_delete=models.PROTECT, related_name="demandes"
+    )
+    # Anciennes valeurs en texte libre, conservées pour les recherches non reconnues lors de la migration.
+    ville_texte = models.CharField(max_length=60, blank=True, default="")
+    lieu = models.CharField("quartier / campus (ancien)", max_length=100, blank=True)
     statut = models.CharField(max_length=10, choices=STATUTS, default=ACTIVE, db_index=True)
     motif_suspension = models.CharField(max_length=20, blank=True)
     vues = models.PositiveIntegerField(default=0)
@@ -60,7 +71,7 @@ class Demande(models.Model):
         return timezone.now() + timedelta(days=settings.DEMANDE_DUREE_JOURS)
 
     def save(self, *args, **kwargs):
-        self.slug = slugify(f"{self.titre} {self.ville}")[:150].strip("-") or "demande"
+        self.slug = slugify(f"{self.titre} {self.ville_libelle}")[:150].strip("-") or "demande"
         if not self.expire_le:
             self.expire_le = self.nouvelle_expiration()
         super().save(*args, **kwargs)
@@ -109,10 +120,30 @@ class Demande(models.Model):
             return ""
         return f"{self.budget_max:,}".replace(",", " ") + " FCFA"
 
+    # --- lieu affiché ---
+    @property
+    def ville_libelle(self):
+        if self.ville_id:
+            return self.ville.nom
+        return self.ville_texte
+
+    @property
+    def quartier_libelle(self):
+        if self.quartier_id:
+            return self.quartier.nom
+        return self.lieu
+
+    @property
+    def lieu_affiche(self):
+        """« Quartier, Ville » (jamais d'adresse exacte) ; retombe sur les anciens textes libres."""
+        if not self.ville_id and not self.ville_texte:
+            return self.quartier_libelle
+        return f"{self.quartier_libelle}, {self.ville_libelle}" if self.quartier_libelle else self.ville_libelle
+
     @property
     def texte_partage(self):
         budget = f" (budget : {self.budget_txt})" if self.budget_max else ""
-        return f"Je cherche : {self.titre}{budget} à {self.ville}. Vous l'avez ? Proposez-le sur Ocabif."
+        return f"Je cherche : {self.titre}{budget} à {self.ville_libelle}. Vous l'avez ? Proposez-le sur Ocabif."
 
 
 class Proposition(models.Model):

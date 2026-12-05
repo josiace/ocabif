@@ -31,6 +31,8 @@ urlpatterns = [
     # Gestion (équipe)
     path("gestion/", views.gestion, name="gestion"),
     path("gestion/validations/", views.gestion_validations, name="gestion_validations"),
+    path("gestion/listes/", views.gestion_listes, name="gestion_listes"),
+    path("gestion/listes/<str:type_lieu>/<int:pk>/valider/", views.valider_lieu, name="valider_lieu"),
     path("gestion/validations/<int:pk>/carte/", views.carte_image, name="carte_image"),
     path("gestion/validations/<int:pk>/valider/", views.valider, name="valider"),
     path("gestion/validations/<int:pk>/refuser/", views.refuser, name="refuser"),

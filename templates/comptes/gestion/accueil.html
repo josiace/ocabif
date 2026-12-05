@@ -8,6 +8,7 @@
   <a class="tuile {% if nb_telephones %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_telephones' %}"><strong>{{ nb_telephones }}</strong><span>téléphone{{ nb_telephones|pluralize }} à confirmer</span></a>
   <a class="tuile {% if nb_signalements %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_signalements' %}"><strong>{{ nb_signalements }}</strong><span>signalement{{ nb_signalements|pluralize }} à traiter</span></a>
   <a class="tuile {% if nb_alertes %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_alertes' %}"><strong>{{ nb_alertes }}</strong><span>membre{{ nb_alertes|pluralize }} à surveiller</span></a>
+  <a class="tuile {% if nb_listes %}tuile-alerte{% endif %}" href="{% url 'comptes:gestion_listes' %}"><strong>{{ nb_listes }}</strong><span>lieu{{ nb_listes|pluralize }} / filière{{ nb_listes|pluralize }} à valider</span></a>
 </section>
 <section class="tuiles">
   <div class="tuile"><strong>{{ nb_membres }}</strong><span>membres</span></div>

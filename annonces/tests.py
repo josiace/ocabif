@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from comptes.testutils import creer_annonce, creer_membre, image_test
+from comptes.testutils import creer_annonce, creer_membre, donnees_lieu, image_test
 
 from .images import preparer_image
 from .models import Annonce, Categorie
@@ -114,7 +114,7 @@ class PublicationTests(TestCase):
     def donnees(self, **extra):
         cat = Categorie.objects.first()
         base = {"titre": "Blouse blanche taille M", "categorie": cat.pk, "description": "Portée une seule année, très propre.",
-                "prix": 5000, "etat": "tres_bon", "ville": "Bamako", "lieu": "FMOS", "action": "publier"}
+                "prix": 5000, "etat": "tres_bon", **donnees_lieu(), "action": "publier"}
         base.update(extra)
         return base
 
