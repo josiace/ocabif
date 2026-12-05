@@ -257,12 +257,13 @@ def _traiter_formulaire(request, form, annonce=None):
             elif profil.verif_provisoire_expiree:
                 messages.warning(request, "Le délai de 24 h est écoulé : confirmez votre téléphone pour publier.")
             elif profil.statut_verification == Profil.REFUSE:
-                messages.warning(request, "Votre carte d'étudiant a été refusée : envoyez une nouvelle photo pour publier de nouveau.")
+                messages.warning(request, "Votre pièce justificative a été refusée : envoyez une nouvelle photo pour publier de nouveau.")
             else:
+                piece = "votre carte d'étudiant" if profil.type_compte == Profil.ETUDIANT else "votre pièce d'identité"
                 messages.warning(
                     request,
-                    f"Vous avez déjà publié {settings.PUB_SANS_CARTE_MAX} annonces sans carte : envoyez votre carte d'étudiant "
-                    "(même en attente de validation) pour publier à nouveau. L'annonce reste en brouillon.",
+                    f"Vous avez atteint la limite de {settings.ANNONCES_SANS_CARTE_MAX} annonces en ligne sans pièce vérifiée : "
+                    f"envoyez {piece} (même en attente de validation) pour publier à nouveau. L'annonce reste en brouillon.",
                 )
         elif not objet.photos.exists():
             messages.warning(request, "Ajoutez au moins une photo pour publier. L'annonce reste en brouillon.")
@@ -270,7 +271,6 @@ def _traiter_formulaire(request, form, annonce=None):
             messages.error(request, "Cette annonce est suspendue par la modération.")
         else:
             objet.publier()
-            profil.noter_publication()
             if not Annonce.objects.filter(vendeur=request.user, statut=Annonce.PUBLIEE).exclude(pk=objet.pk).exists():
                 mesure.enregistrer_evenement(request.user, "annonce")  # première annonce publiée
             if profil.telephone_verifie:
@@ -347,8 +347,8 @@ def publier(request, pk):
     elif not request.user.profil.peut_publier:
         messages.warning(
             request,
-            "Publication impossible : confirmez votre téléphone, ou envoyez votre carte d'étudiant "
-            "(2 publications sans carte maximum).",
+            "Publication impossible : confirmez votre téléphone, ou envoyez votre pièce justificative "
+            f"({settings.ANNONCES_SANS_CARTE_MAX} annonces en ligne sans pièce vérifiée maximum).",
         )
         return redirect("comptes:verification")
     elif not annonce.photos.exists():
@@ -356,7 +356,6 @@ def publier(request, pk):
         return redirect("annonces:modifier", pk=pk)
     else:
         annonce.publier()
-        request.user.profil.noter_publication()
         if not Annonce.objects.filter(vendeur=request.user, statut=Annonce.PUBLIEE).exclude(pk=annonce.pk).exists():
             mesure.enregistrer_evenement(request.user, "annonce")  # première annonce publiée
         return redirect("annonces:publiee", pk=pk)

@@ -237,8 +237,8 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         self.client.post(reverse("annonces:publier", args=[annonce.pk]))
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
-        u.profil.refresh_from_db(fields=["publications_sans_carte"])
-        self.assertEqual(u.profil.publications_sans_carte, 1)
+        u.profil.refresh_from_db()
+        self.assertEqual(u.profil.annonces_actives, 1)
         cat = annonce.categorie
         # Modification + republication : pas de comptage supplémentaire, pas de blocage, pas de brouillon.
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
@@ -248,10 +248,10 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
         self.assertEqual(annonce.titre, "Sac à dos renforcé")
-        u.profil.refresh_from_db(fields=["publications_sans_carte"])
-        self.assertEqual(u.profil.publications_sans_carte, 1)
+        u.profil.refresh_from_db()
+        self.assertEqual(u.profil.annonces_actives, 1)
         # Le quota bloquant ne s'applique pas à la modification d'une annonce déjà en ligne.
-        Profil.objects.filter(pk=u.profil.pk).update(publications_sans_carte=settings.PUB_SANS_CARTE_MAX)
+        Profil.objects.filter(pk=u.profil.pk).update(statut_verification=Profil.INCOMPLET)
         u.profil.refresh_from_db()
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
             "titre": "Sac à dos ultime", "categorie": cat.pk, "description": "Description détaillée de l'objet.", "prix": 9000,

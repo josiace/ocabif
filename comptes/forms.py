@@ -173,7 +173,13 @@ class TelephoneForm(forms.Form):
 
 
 class CarteForm(forms.Form):
-    carte = forms.ImageField(label="Photo de votre carte d'étudiant (recto)")
+    carte = forms.ImageField()
+
+    def __init__(self, *args, etudiant=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["carte"].label = (
+            "Photo de votre carte d'étudiant (recto)" if etudiant else "Photo de votre pièce d'identité (recto)"
+        )
 
     def clean_carte(self):
         # Ré-encodage JPEG : supprime les métadonnées et garantit un vrai fichier image.

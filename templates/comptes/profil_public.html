@@ -2,7 +2,7 @@
 {% load ocabif %}
 {% block content %}
 <section class="profil-tete">
-  <h1>{{ profil.nom_public }} {% if profil.est_verifie %}<span class="badge badge-ok">✔ Étudiant vérifié</span>{% endif %}</h1>
+  <h1>{{ profil.nom_public }} {% if profil.est_verifie %}<span class="badge badge-ok">✔ {{ profil.badge_verification }}</span>{% endif %}</h1>
   <p class="discret">{% if profil.filiere_affichee %}{{ profil.filiere_affichee }}{% if profil.lieu_affiche %} · {{ profil.lieu_affiche }}{% endif %} · {% endif %}membre depuis {{ profil.date_inscription|date:"F Y" }}</p>
   <p class="reputation">
     {% if nb_avis %}{{ moyenne|etoiles }} <strong>{{ moyenne|note_fr }}</strong> · {{ nb_avis }} avis{% else %}<span class="badge">Nouveau membre</span>{% endif %}

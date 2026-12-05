@@ -5,6 +5,6 @@
     <h3 class="carte-titre">{{ demande.titre }}</h3>
     <p class="carte-demande-budget">{% if demande.budget_max %}Budget jusqu'à <strong>{{ demande.budget_max|fcfa }}</strong>{% else %}<span class="discret">Budget à discuter</span>{% endif %}</p>
     <p class="carte-meta"><span>{{ demande.categorie.nom }}</span><span>{% icone "map-pin" %}{{ demande.lieu|default:demande.ville }}</span></p>
-    <p class="carte-vendeur"><span class="avatar" aria-hidden="true">{{ demande.auteur.first_name|initiale }}</span>{{ demande.auteur.profil.nom_public }}{% if demande.auteur.profil.est_verifie %}<span class="verifie" title="Étudiant vérifié">{% icone "badge-check" %}<span class="sr">Étudiant vérifié</span></span>{% endif %}</p>
+    <p class="carte-vendeur"><span class="avatar" aria-hidden="true">{{ demande.auteur.first_name|initiale }}</span>{{ demande.auteur.profil.nom_public }}{% if demande.auteur.profil.est_verifie %}<span class="verifie" title="{{ demande.auteur.profil.badge_verification }}">{% icone "badge-check" %}<span class="sr">{{ demande.auteur.profil.badge_verification }}</span></span>{% endif %}</p>
   </a>
 </article>

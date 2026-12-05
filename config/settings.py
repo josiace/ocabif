@@ -187,8 +187,8 @@ MESSAGES_MAX_PAR_MINUTE = 20
 # téléphone non confirmé, non refusé et non suspendu peut publier et répondre aux
 # conversations, mais pas en démarrer ni noter. Passé ce délai, ses contenus sont masqués.
 VERIF_PROVISOIRE_H = 48
-# Publications maximum sans carte envoyée (total cumulé : supprimer ou vendre ne redonne pas de place).
-PUB_SANS_CARTE_MAX = 2
+# Annonces actives (en ligne) maximum sans pièce vérifiée. Réglage modifiable par variable d'environnement.
+ANNONCES_SANS_CARTE_MAX = int(os.environ.get("ANNONCES_SANS_CARTE_MAX", "5"))
 
 # Fournisseur de SMS : par défaut affiche le code dans la console (développement).
 # Pour la production, écrire une fonction f(numero, message) et la référencer ici.

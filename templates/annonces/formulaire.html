@@ -10,9 +10,9 @@
   {% elif user.profil.verif_provisoire_expiree %}
     <p class="alerte alerte-warning">Le délai de 48 h après l'inscription est écoulé : confirmez votre téléphone pour publier. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Vérifier mon compte</a></p>
   {% elif user.profil.statut_verification == 'refuse' %}
-    <p class="alerte alerte-error">Votre carte d'étudiant a été refusée : envoyez une nouvelle photo pour publier de nouveau.</p>
+    <p class="alerte alerte-error">Votre pièce justificative a été refusée : envoyez une nouvelle photo pour publier de nouveau.</p>
   {% else %}
-    <p class="alerte alerte-info">Vous avez déjà publié 2 annonces sans carte : envoyez votre carte d'étudiant (même en attente de validation) pour publier à nouveau. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Envoyer ma carte</a></p>
+    <p class="alerte alerte-info">Vous avez atteint la limite de {{ MAX_SANS_CARTE }} annonces en ligne sans pièce vérifiée : envoyez votre pièce (même en attente de validation) pour publier à nouveau. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Envoyer ma pièce</a></p>
   {% endif %}
 {% endif %}
 

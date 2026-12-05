@@ -58,7 +58,7 @@ def verification(request):
     """Confirmation du téléphone : le membre envoie lui-même un message prérempli depuis WhatsApp ;
     en secours (numéro de l'expéditeur invisible), l'équipe lui transmet un code à 6 chiffres."""
     profil = request.user.profil
-    code_form, carte_form = CodeForm(), CarteForm()
+    code_form, carte_form = CodeForm(), CarteForm(etudiant=profil.type_compte == Profil.ETUDIANT)
     telephone_form = TelephoneForm(utilisateur=request.user, initial={"telephone": profil.telephone} if profil.telephone else None)
 
     if request.method == "POST":
@@ -110,7 +110,7 @@ def verification(request):
                 messages.error(request, "Code incorrect ou expiré. Demandez un nouveau code à l'équipe.")
 
         if etape == "carte" and profil.statut_verification != Profil.VERIFIE:
-            carte_form = CarteForm(request.POST, request.FILES)
+            carte_form = CarteForm(request.POST, request.FILES, etudiant=profil.type_compte == Profil.ETUDIANT)
             if carte_form.is_valid():
                 profil.supprimer_carte()
                 profil.carte.save("carte.jpg", carte_form.cleaned_data["carte"], save=False)
@@ -133,6 +133,8 @@ def verification(request):
             (canaux_whatsapp if c.type == CanalVerification.WHATSAPP else canaux_sms).append(entree)
     return render(request, "comptes/verification.html", {
         "profil": profil, "code_form": code_form, "carte_form": carte_form, "telephone_form": telephone_form,
+        "piece_libelle": "carte d'étudiant" if profil.type_compte == Profil.ETUDIANT else "pièce d'identité",
+        "max_sans_carte": settings.ANNONCES_SANS_CARTE_MAX,
         "code_en_cours": code_en_cours, "demande_verif": demande_verif,
         "canaux_whatsapp": canaux_whatsapp, "canaux_sms": canaux_sms,
         "message_disponible": CanalVerification.objects.filter(actif=True).exists(),
@@ -268,7 +270,8 @@ def carte_image(request, pk):
 def valider(request, pk):
     profil = get_object_or_404(Profil.objects.select_related("utilisateur"), pk=pk)
     profil.statut_verification = Profil.VERIFIE
-    profil.type_verification = "etudiant"
+    # La pièce enregistrée correspond au type de compte : carte d'étudiant ou pièce d'identité.
+    profil.type_verification = profil.type_compte
     profil.date_validation = timezone.now()
     profil.motif_refus = ""
     profil.supprimer_carte()  # la photo est supprimée dès la validation
@@ -419,8 +422,9 @@ def confirmer_telephone(request, pk):
         send_mail(
             "Votre téléphone est confirmé ✔",
             f"Bonjour {demande.utilisateur.first_name},\n\nVotre numéro {demande.telephone} est confirmé. "
-            f"Vous pouvez dès maintenant publier, contacter les vendeurs et noter : la carte d'étudiant n'est exigée "
-            f"qu'au-delà de 2 publications sans carte.\n{settings.SITE_URL}\n\n— L'équipe Ocabif",
+            f"Vous pouvez dès maintenant publier, contacter les vendeurs et noter : la pièce justificative "
+            f"(carte d'étudiant ou pièce d'identité) n'est demandée qu'au-delà de "
+            f"{settings.ANNONCES_SANS_CARTE_MAX} annonces en ligne sans pièce vérifiée.\n{settings.SITE_URL}\n\n— L'équipe Ocabif",
             None, [demande.utilisateur.email], fail_silently=True,
         )
         mesure.enregistrer_evenement(demande.utilisateur, "signup")
