@@ -61,7 +61,12 @@ class Demande(models.Model):
         ordering = ["-date_creation"]
         verbose_name = "demande « je cherche »"
         verbose_name_plural = "demandes « je cherche »"
-        indexes = [models.Index(fields=["statut", "-date_creation"])]
+        indexes = [
+            models.Index(fields=["statut", "-date_creation"]),
+            models.Index(fields=["statut", "quartier"]),
+            models.Index(fields=["statut", "ville"]),
+            models.Index(fields=["statut", "pays"]),
+        ]
 
     def __str__(self):
         return self.titre

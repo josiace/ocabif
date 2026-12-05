@@ -8,6 +8,7 @@ app_name = "comptes"
 
 urlpatterns = [
     path("inscription/", views.inscription, name="inscription"),
+    path("choisir-lieu/", views.choisir_lieu, name="choisir_lieu"),
     path("connexion/", views.Connexion.as_view(), name="connexion"),
     path("deconnexion/", LogoutView.as_view(), name="deconnexion"),
     path("compte/", views.mon_compte, name="mon_compte"),

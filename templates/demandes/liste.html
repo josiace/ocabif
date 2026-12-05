@@ -14,6 +14,8 @@
 </div>
 <p class="intro">Vous avez l'objet ? Proposez-le en deux clics : la personne reçoit votre annonce dans sa messagerie.</p>
 
+{% include "partials/_portee.html" %}
+
 <form class="filtres filtres-simples" method="get" role="search">
   <div class="groupe"><label for="d-q">Mot-clé</label><input id="d-q" class="champ" type="search" name="q" value="{{ request.GET.q }}" maxlength="80" placeholder="Ex. blouse, Netter, ordinateur"></div>
   <div class="groupe"><label for="d-cat">Catégorie</label>
@@ -35,11 +37,25 @@
     {% if page.has_next %}<a class="btn btn-secondaire" rel="next" href="{% page_url request page.next_page_number %}">Suivant {% icone "chevron-right" %}</a>{% endif %}
   </nav>
   {% endif %}
+  {% for section in elargies %}
+  <section class="section-elargie">
+    <div class="rangee-titre"><h2>{{ section.titre }}</h2></div>
+    <div class="grille-demandes">{% for demande in section.annonces %}{% include "demandes/_carte.html" %}{% endfor %}</div>
+  </section>
+  {% endfor %}
 {% else %}
+  {% for section in elargies %}
+  <section class="section-elargie">
+    <div class="rangee-titre"><h2>{{ section.titre }}</h2></div>
+    <div class="grille-demandes">{% for demande in section.annonces %}{% include "demandes/_carte.html" %}{% endfor %}</div>
+  </section>
+  {% endfor %}
+  {% if not elargies %}
   <div class="vide">
     <h3>Aucune recherche pour l'instant</h3>
     <p>Vous cherchez quelque chose ? Dites-le : les vendeurs viendront à vous.</p>
     <p><a class="btn btn-accent" href="{% url 'demandes:creer' %}">{% icone "plus" %} Publier une recherche</a></p>
   </div>
+  {% endif %}
 {% endif %}
 {% endblock %}

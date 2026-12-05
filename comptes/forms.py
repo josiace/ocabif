@@ -10,7 +10,7 @@ from annonces.images import preparer_image
 from .backends import est_bloque
 from .lieux import capitaliser
 from .lieux_forms import ChampsLieuMixin
-from .models import Filiere, Profil, Signalement
+from .models import Filiere, Pays, Profil, Signalement
 from .phone import normaliser_telephone
 
 User = get_user_model()
@@ -118,6 +118,33 @@ class InscriptionForm(ChampsLieuMixin):
                 profil.filiere = Filiere.objects.get(pk=valeur)
         profil.save(update_fields=["telephone", "type_compte", "pays", "ville", "quartier", "filiere"])
         return utilisateur
+
+
+class LieuVisiteurForm(ChampsLieuMixin):
+    """Sélecteur pays/ville/quartier du visiteur non connecté (mémorisé dans un cookie).
+
+    Un visiteur sans compte ne crée pas de ville ni de quartier : seules les valeurs
+    validées sont proposées, et le pays seul suffit (portée « Mon pays »).
+    """
+
+    quartier_facultatif_toujours = True
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for champ in ("ville", "quartier"):
+            self.fields[champ].choices = [c for c in self.fields[champ].choices if c[0] != AUTRE]
+            self.fields[champ].help_text = ""
+        self.fields["pays"].label = "Votre pays"
+        self.fields["ville"].label = "Votre ville (facultatif)"
+        self.fields["quartier"].label = "Votre quartier (facultatif)"
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("ville"):
+            self._errors.pop("ville", None)  # pays seul : le visiteur verra « son pays »
+            data["ville_obj"], data["quartier_obj"] = None, None
+            data["pays_obj"] = Pays.objects.filter(code=data.get("pays") or "").first()
+        return data
 
 
 class ConnexionForm(AuthenticationForm):

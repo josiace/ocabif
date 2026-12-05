@@ -6,6 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
 from annonces.models import Annonce, Categorie
+from demandes.models import Demande
 
 from .models import Filiere, Pays, Quartier, Ville
 
@@ -65,12 +66,26 @@ def creer_membre(email=None, verifie=True, prenom="Aminata", nom="Diarra", staff
     return u
 
 
+def creer_demande(auteur, titre="Atlas d'anatomie Netter", **extra):
+    categorie = Categorie.objects.first() or Categorie.objects.create(nom="Livres", slug="livres")
+    ville, quartier = bamako()
+    if "ville" not in extra:
+        extra["ville"] = ville
+        extra.setdefault("quartier", quartier)
+    extra.setdefault("pays_id", extra["ville"].pays_id if extra["ville"] else None)
+    return Demande.objects.create(
+        auteur=auteur, categorie=categorie, titre=titre, description="Édition récente, état correct.",
+        budget_max=extra.pop("budget_max", 15000), **extra,
+    )
+
+
 def creer_annonce(vendeur, titre="Atlas d'anatomie Netter", statut=Annonce.PUBLIEE, prix=15000, **extra):
     categorie = Categorie.objects.first() or Categorie.objects.create(nom="Livres", slug="livres")
     ville, quartier = bamako()
-    extra.setdefault("pays_id", ville.pays_id)
-    extra.setdefault("ville", ville)
-    extra.setdefault("quartier", quartier)
+    if "ville" not in extra:
+        extra["ville"] = ville
+        extra.setdefault("quartier", quartier)
+    extra.setdefault("pays_id", extra["ville"].pays_id if extra["ville"] else None)
     a = Annonce.objects.create(
         vendeur=vendeur, categorie=categorie, titre=titre, description="Très bon état, quelques annotations au crayon.",
         prix=prix, statut=statut, **extra,

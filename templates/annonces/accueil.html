@@ -38,16 +38,24 @@
 </section>
 
 <section aria-labelledby="titre-recentes">
-  <div class="rangee-titre"><h2 id="titre-recentes">Vient d'arriver</h2><a class="voir-tout" href="{% url 'annonces:liste' %}">Tout voir {% icone "chevron-right" %}</a></div>
-  {% if annonces %}
-    <div class="grille">{% for annonce in annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+  <div class="rangee-titre"><h2 id="titre-recentes">Annonces près de chez vous</h2>
+    <a class="voir-tout" href="{% url 'annonces:liste' %}">Tout voir {% icone "chevron-right" %}</a>
+  </div>
+  {% if prox.lieu_connu %}
+  <p class="discret">Classées d'abord dans votre quartier, puis votre ville, puis votre pays. <a href="/annonces/?portee=partout">Voir partout</a></p>
   {% else %}
-    <div class="vide">
-      <h3>Le marché ouvre avec vous</h3>
-      <p>Aucune annonce pour le moment. Publiez la première : une photo, un prix, c'est tout.</p>
-      <p><a class="btn btn-accent" href="{% url 'annonces:creer' %}">{% icone "plus" %} Publier une annonce</a></p>
-    </div>
+  <p class="discret">Vous cherchez près de chez vous ? <a href="{% url 'comptes:choisir_lieu' %}?next=%2F">Choisissez votre ville</a> — en attendant, voici toutes les annonces.</p>
   {% endif %}
+  {% for section in sections %}
+  <div class="rangee-titre"><h3>{{ section.titre }}</h3></div>
+  <div class="grille">{% for annonce in section.annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+  {% empty %}
+  <div class="vide">
+    <h3>Le marché ouvre avec vous</h3>
+    <p>Aucune annonce pour le moment. Publiez la première : une photo, un prix, c'est tout.</p>
+    <p><a class="btn btn-accent" href="{% url 'annonces:creer' %}">{% icone "plus" %} Publier une annonce</a></p>
+  </div>
+  {% endfor %}
 </section>
 
 <section aria-labelledby="titre-cherchent">

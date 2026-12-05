@@ -13,6 +13,13 @@ from annonces.apercu import apercu_texte
 from annonces.models import Annonce, Categorie
 from annonces.views import _fil_ariane, _jsonld, _url_absolue
 from comptes.decorators import membre_actif_requis, telephone_requis
+from comptes.proximite import (
+    SEUIL_ELARGIR,
+    contexte_proximite,
+    filtrer_proximite,
+    sections_elargies,
+    tri_proximite,
+)
 from messagerie.models import Conversation
 from messagerie.views import _envoyer, _trop_de_messages
 from avis.services import stats_utilisateur
@@ -38,11 +45,22 @@ def liste(request):
             qs = qs.filter(categorie_id__in=categorie.ids_avec_enfants())
     for mot in (d.get("q") or "").split():
         qs = qs.filter(Q(titre__icontains=mot) | Q(description__icontains=mot))
+    prox = contexte_proximite(request)
+    qs = filtrer_proximite(qs, prox)
+    qs = tri_proximite(qs, prox, champ_date="-date_creation")  # tri en base : quartier, ville, pays
     page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
-    filtres_actifs = bool(d.get("q") or categorie)
+    filtres_actifs = bool(d.get("q") or categorie or request.GET.get("portee"))
+    elargies = []
+    if prox["lieu_connu"] and page.number == 1 and page.paginator.count < SEUIL_ELARGIR:
+        elargies = sections_elargies(Demande.objects.visibles().complet(), prox, champ_date="-date_creation")
+        if not elargies and page.paginator.count == 0:
+            partout = list(Demande.objects.visibles().complet().order_by("-date_creation")[:6])
+            if partout:
+                elargies = [{"titre": "Aucune recherche près de chez vous — ailleurs", "annonces": partout}]
     chemin = "/je-cherche/"
     return render(request, "demandes/liste.html", {
         "page": page, "total": page.paginator.count, "categorie": categorie, "filtres_actifs": filtres_actifs,
+        "prox": prox, "elargies": elargies,
         "categories": Categorie.objects.filter(parent__isnull=True),
         "robots": "noindex,follow" if filtres_actifs else "index,follow",
         "meta_title": "Je cherche : demandes d'objets près de chez vous | Ocabif",

@@ -11,23 +11,10 @@ from PIL import Image
 from annonces.models import Annonce, Categorie
 from comptes.models import Signalement
 from comptes.moderation import lever_suspension, suspendre_compte
-from comptes.testutils import creer_annonce, creer_membre, donnees_lieu, image_test
+from comptes.testutils import creer_annonce, creer_demande, creer_membre, donnees_lieu, image_test
 from messagerie.models import Conversation, Message
 
 from .models import Demande, Proposition, demandes_pour_annonce
-
-
-def creer_demande(auteur, titre="Atlas d'anatomie Netter", **extra):
-    categorie = Categorie.objects.first() or Categorie.objects.create(nom="Livres", slug="livres")
-    from comptes.testutils import bamako
-    ville, quartier = bamako()
-    extra.setdefault("pays_id", ville.pays_id)
-    extra.setdefault("ville", ville)
-    extra.setdefault("quartier", quartier)
-    return Demande.objects.create(
-        auteur=auteur, categorie=categorie, titre=titre, description="Édition récente, état correct.",
-        budget_max=extra.pop("budget_max", 15000), **extra,
-    )
 
 
 class ModeleTests(TestCase):

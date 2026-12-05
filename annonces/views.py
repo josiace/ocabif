@@ -20,6 +20,14 @@ from avis.services import stats_utilisateur
 from comptes import mesure
 from comptes.decorators import membre_actif_requis
 from comptes.models import Profil
+from comptes.proximite import (
+    SEUIL_ELARGIR,
+    contexte_proximite,
+    filtrer_proximite,
+    sections_accueil,
+    sections_elargies,
+    tri_proximite,
+)
 from demandes.models import Demande, demandes_pour_annonce
 from messagerie.models import Conversation
 
@@ -56,8 +64,12 @@ def _fil_ariane(*elements):
 # ---------- pages publiques ----------
 
 def accueil(request):
-    recentes = Annonce.objects.publiees().complet()[:12]
+    prox = contexte_proximite(request)
     categories = Categorie.objects.filter(parent__isnull=True).prefetch_related("enfants")
+    base = Annonce.objects.publiees().complet()
+    sections = sections_accueil(base, prox) if prox["lieu_connu"] else []
+    if not sections:
+        sections = [{"titre": "Vient d'arriver", "annonces": list(base.order_by("-date_publication")[:12])}]
     jsonld = _jsonld({
         "@context": "https://schema.org", "@type": "WebSite", "name": settings.SITE_NAME, "url": settings.SITE_URL + "/",
         "potentialAction": {
@@ -67,7 +79,7 @@ def accueil(request):
         },
     })
     return render(request, "annonces/accueil.html", {
-        "annonces": recentes, "categories": categories, "jsonld": jsonld,
+        "sections": sections, "annonces": sections[0]["annonces"], "prox": prox, "categories": categories, "jsonld": jsonld,
         "demandes": Demande.objects.visibles().complet()[:6],
         "meta_title": "Ocabif — Petites annonces d'occasion près de chez vous",
         "meta_description": "Livres, matériel, téléphones, vêtements : objets neufs et d'occasion entre membres vérifiés, près de chez vous. Gratuit et sûr.",
@@ -98,13 +110,27 @@ def _liste(request, categorie=None):
         qs = qs.filter(etat=d["etat"])
     if d.get("lieu"):
         qs = qs.filter(Q(lieu__icontains=d["lieu"]) | Q(ville_texte__icontains=d["lieu"]) | Q(ville__nom__icontains=d["lieu"]))
+    prox = contexte_proximite(request)
+    qs = filtrer_proximite(qs, prox)
     tri = d.get("tri")
-    qs = qs.order_by({"prix_asc": "prix", "prix_desc": "-prix"}.get(tri, "-date_publication"))
+    if tri in ("prix_asc", "prix_desc"):
+        qs = qs.order_by("prix" if tri == "prix_asc" else "-prix")
+    else:
+        qs = tri_proximite(qs, prox)  # tri en base : quartier, ville, pays, puis le reste
 
     page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
     filtres_actifs = any(d.get(k) for k in ("q", "prix_min", "prix_max", "etat", "lieu", "tri")) or (
         categorie is None and d.get("categorie")
-    )
+    ) or bool(request.GET.get("portee"))
+
+    # Peu de résultats près de moi : sections élargies clairement titrées (jamais de page vide).
+    elargies = []
+    if prox["lieu_connu"] and page.number == 1 and page.paginator.count < SEUIL_ELARGIR:
+        elargies = sections_elargies(Annonce.objects.publiees().complet(), prox)
+        if not elargies and page.paginator.count == 0:
+            partout = list(Annonce.objects.publiees().complet().order_by("-date_publication")[:6])
+            if partout:
+                elargies = [{"titre": "Rien près de chez vous pour l'instant — nouveautés partout", "annonces": partout}]
 
     if categorie:
         titre_seo = f"{categorie.nom} d'occasion — annonces entre membres vérifiés | Ocabif"
@@ -121,7 +147,7 @@ def _liste(request, categorie=None):
     canonical = _url_absolue(chemin) + (f"?page={page.number}" if page.number > 1 and not filtres_actifs else "")
 
     return render(request, "annonces/liste.html", {
-        "page": page, "form": form, "categorie": categorie,
+        "page": page, "form": form, "categorie": categorie, "prox": prox, "elargies": elargies,
         "categories": Categorie.objects.filter(parent__isnull=True).prefetch_related("enfants"),
         "total": page.paginator.count,
         "robots": "noindex,follow" if filtres_actifs else "index,follow",

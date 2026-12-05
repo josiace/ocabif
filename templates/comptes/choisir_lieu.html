@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="carte-formulaire">
+  <h1>Où cherchez-vous ?</h1>
+  <p class="discret">Choisissez votre pays, votre ville et votre quartier : les annonces près de chez vous s'affichent en premier, pour aller voir l'objet et rencontrer le vendeur. Ce choix est mémorisé sur cet appareil.</p>
+  <form class="formulaire" method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% include "partials/champ.html" with champ=form.pays %}
+    {% include "partials/champ.html" with champ=form.ville %}
+    {% include "partials/champ.html" with champ=form.quartier %}
+    <button class="btn btn-accent btn-plein" type="submit">Voir près de chez moi</button>
+  </form>
+  <script type="application/json" id="donnees-lieux">{{ form.donnees_lieux_json }}</script>
+  <p><a href="{{ next|default:'/' }}">Continuer sans choisir</a> — tout sera affiché, sans ordre de proximité.</p>
+</section>
+{% endblock %}

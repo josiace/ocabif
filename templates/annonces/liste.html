@@ -12,6 +12,7 @@
 </nav>
 
 <h1>{% if categorie %}{{ categorie.nom }} d'occasion{% elif request.GET.q %}Résultats pour « {{ request.GET.q }} »{% else %}Toutes les annonces{% endif %}</h1>
+{% include "partials/_portee.html" %}
 {% if categorie and categorie.intro_seo and page.number == 1 %}<p class="intro">{{ categorie.intro_seo }}</p>{% endif %}
 
 {% if categorie and categorie.enfants.all %}
@@ -49,12 +50,26 @@
     {% if page.has_next %}<a class="btn btn-secondaire" rel="next" href="{% page_url request page.next_page_number %}">Suivant {% icone "chevron-right" %}</a>{% endif %}
   </nav>
   {% endif %}
+  {% for section in elargies %}
+  <section class="section-elargie">
+    <div class="rangee-titre"><h2>{{ section.titre }}</h2></div>
+    <div class="grille">{% for annonce in section.annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+  </section>
+  {% endfor %}
 {% else %}
+  {% for section in elargies %}
+  <section class="section-elargie">
+    <div class="rangee-titre"><h2>{{ section.titre }}</h2></div>
+    <div class="grille">{% for annonce in section.annonces %}{% include "annonces/_carte.html" %}{% endfor %}</div>
+  </section>
+  {% endfor %}
+  {% if not elargies %}
   <div class="vide">
     <h3>Rien ne correspond pour l'instant</h3>
     <p>Essayez d'autres mots, retirez un filtre, ou soyez le premier à publier cet objet.</p>
     <p><a class="btn btn-accent" href="{% url 'demandes:creer' %}{% if request.GET.q %}?titre={{ request.GET.q|urlencode }}{% endif %}">{% icone "search" %} Publier une recherche « Je cherche »</a>
        <a class="btn btn-secondaire" href="{% url 'annonces:creer' %}">{% icone "plus" %} Publier une annonce</a></p>
   </div>
+  {% endif %}
 {% endif %}
 {% endblock %}

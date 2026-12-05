@@ -23,7 +23,8 @@ from demandes.models import Demande
 
 from . import moderation
 from .statistiques import activite_30_jours
-from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
+from .forms import CarteForm, CodeForm, ConnexionForm, InscriptionForm, LieuVisiteurForm, RefusForm, SignalementForm, SuspensionForm, TelephoneForm
+from . import proximite
 from .models import CanalVerification, CodeVerification, DemandeVerification, EvenementGrowth, Filiere, Profil, Quartier, Signalement, Ville, VisiteJour
 from . import mesure
 
@@ -35,6 +36,36 @@ class Connexion(LoginView):
     authentication_form = ConnexionForm
     template_name = "comptes/connexion.html"
     redirect_authenticated_user = True
+
+
+def choisir_lieu(request):
+    """Visiteur non connecté : choix pays/ville/quartier mémorisé dans un cookie (oclieu).
+
+    Sans choix, les pages publiques affichent tout et proposent ce sélecteur.
+    """
+    if request.user.is_authenticated:
+        return redirect("annonces:accueil")
+    pays, ville, quartier = proximite._lieu_cookie(request)
+    actuel = (pays.code if pays else "", ville.pk if ville else None, quartier.pk if quartier else None)
+    form = LieuVisiteurForm(request.POST or None, actuel=actuel)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        reponse = redirect(_retour_sure(request))
+        reponse.set_cookie(
+            proximite.COOKIE, proximite.valeur_cookie(d.get("pays_obj"), d.get("ville_obj"), d.get("quartier_obj")),
+            max_age=31536000, samesite="Lax",
+        )
+        messages.success(request, "Votre localisation est mémorisée : les annonces près de chez vous s'affichent en premier.")
+        return reponse
+    return render(request, "comptes/choisir_lieu.html", {
+        "form": form, "next": request.GET.get("next", ""), "meta_title": "Choisir ma localisation",
+    })
+
+
+def _retour_sure(request):
+    """URL de retour limitée aux chemins internes (pas d'ouverture vers l'extérieur)."""
+    cible = request.POST.get("next") or request.GET.get("next") or "/"
+    return cible if cible.startswith("/") and not cible.startswith("//") else "/"
 
 
 def inscription(request):
