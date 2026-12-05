@@ -321,6 +321,8 @@ class DeclenchementTests(TestCase):
     def test_limiteur_une_verification_par_5_minutes_par_processus(self):
         with self._thread_synchrone() as faux_thread:
             mesure._derniere_verification = 0.0
+            self.assertTrue(mesure.config_ok(), "config_growth")
+            self.assertFalse(mesure._verrou_envoi.locked(), "verrou")
             mesure.declencher_envoi()
             premier = mesure._derniere_verification
             mesure.declencher_envoi()  # dans l'intervalle : rien ne part
