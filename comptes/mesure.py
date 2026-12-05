@@ -187,7 +187,7 @@ def envoyer_en_attente(limite=10):
     return (envois, echecs)
 
 
-_derniere_verification = 0.0  # epoch : une vérification de la file au plus toutes les 5 min par processus
+_derniere_verification = None  # moment (time.monotonic) de la dernière vérification de la file ; None = jamais vérifié
 INTERVALLE_VERIFICATION_S = 5 * 60
 
 
@@ -203,7 +203,11 @@ def declencher_envoi(immediat=False):
     if not config_ok():
         return
     maintenant = time.monotonic()
-    if not immediat and maintenant - _derniere_verification < INTERVALLE_VERIFICATION_S:
+    if (
+        _derniere_verification is not None
+        and not immediat
+        and maintenant - _derniere_verification < INTERVALLE_VERIFICATION_S
+    ):
         return
     _derniere_verification = maintenant
     if not _verrou_envoi.acquire(blocking=False):

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block bodyclass %}gestion{% endblock %}
 {% block content %}
 <h1>Gestion</h1>
@@ -25,7 +26,7 @@
       <p class="discret">Aucune activité sur la période.</p>
       {% else %}
       <svg viewBox="0 0 300 80" width="100%" height="80" role="img" aria-label="{{ serie.libelle }} : {{ serie.total }} au total, {{ serie.maximum }} maximum en un jour" preserveAspectRatio="none">
-        {% for b in serie.barres %}<rect x="{{ b.x }}" y="{{ b.y }}" width="6" height="{{ b.h }}" fill="currentColor" />{% endfor %}
+        {% for b in serie.barres %}<rect x="{{ b.x|unlocalize }}" y="{{ b.y|unlocalize }}" width="6" height="{{ b.h|unlocalize }}" fill="currentColor" />{% endfor %}
       </svg>
       <p class="discret">Maximum en un jour : {{ serie.maximum }}</p>
       {% endif %}
@@ -83,7 +84,7 @@
       {% for e in evenements %}
       <tr>
         <td>{{ e.kind }}</td>
-        <td>{{ e.statut }}{% if e.derniere_erreur %} <span class="discret">({{ e.derniere_erreur|truncatechars:60 }})</span>{% endif %}</td>
+        <td>{{ e.get_statut_display }}{% if e.derniere_erreur %} <span class="discret">({{ e.derniere_erreur|truncatechars:60 }})</span>{% endif %}</td>
         <td>{{ e.tentatives }}</td>
         <td>
           <form method="post" action="{% url 'comptes:renvoyer_evenement' e.pk %}">

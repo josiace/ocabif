@@ -88,6 +88,20 @@ class PageGestionActiviteTests(TestCase):
         self.assertContains(r, "<rect")
         self.assertContains(r, "Annonces publiées")
 
+    def test_attributs_rect_non_localises(self):
+        """Sous LANGUAGE_CODE fr, x/y/h doivent rester des points : aucune virgule décimale dans les <rect>."""
+        import re
+
+        staff = creer_membre("staff-rect@example.com", staff=True)
+        creer_annonce(staff)
+        self.client.force_login(staff)
+        r = self.client.get(reverse("comptes:gestion"))
+        self.assertEqual(r.status_code, 200)
+        rect = re.findall(r"<rect\b[^>]*>", r.content.decode())
+        self.assertTrue(rect, "au moins une barre doit être rendue")
+        for balise in rect:
+            self.assertNotIn(",", balise, f"attribut localisé : {balise}")
+
     def test_serie_vide_affiche_aucune_activite(self):
         staff = creer_membre("staff-vide@example.com", staff=True)
         self.client.force_login(staff)

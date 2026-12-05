@@ -326,17 +326,28 @@ class DeclenchementTests(TestCase):
     def test_declenchement_n_interroge_pas_la_base_dans_le_thread_appelant(self):
         membre = creer_membre()
         mesure.enregistrer_evenement(membre, "signup")
-        mesure._derniere_verification = 0.0  # limiteur arrive a terme
+        mesure._derniere_verification = None  # jamais vérifié : la vérification doit partir
         with self._thread_synchrone(), \
              mock.patch.object(mesure, "a_envoyer", return_value=False), \
              mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
             with self.assertNumQueries(0):
                 mesure.declencher_envoi()  # la verification de la file part en arriere-plan
 
+    def test_premiere_verification_meme_sur_machine_fraichement_demarree(self):
+        """monotonic() petit (machine fraîchement démarrée) : None = jamais vérifié, la vérification part."""
+        with self._thread_synchrone() as faux_thread, \
+             mock.patch.object(mesure.time, "monotonic", return_value=10.0), \
+             mock.patch.object(mesure, "a_envoyer", return_value=False), \
+             mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
+            mesure._derniere_verification = None
+            mesure.declencher_envoi()
+            self.assertEqual(mesure._derniere_verification, 10.0)
+            self.assertEqual(faux_thread.call_count, 1)
+
     def test_limiteur_une_verification_par_5_minutes_par_processus(self):
         with self._thread_synchrone() as faux_thread, \
              mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
-            mesure._derniere_verification = 0.0
+            mesure._derniere_verification = None
             self.assertTrue(mesure.config_ok(), "config_growth")
             self.assertFalse(mesure._verrou_envoi.locked(), "verrou")
             mesure.declencher_envoi()
