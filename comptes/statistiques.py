@@ -25,10 +25,18 @@ def _compte_par_jour(queryset, champ_date, debut):
     return [donnees.get(debut + timedelta(days=i), 0) for i in range(JOURS)]
 
 
-def _barres(valeurs, hauteur=HAUTEUR):
-    """Convertit une série en liste de hauteurs de barres (px), lisibles en clair et en sombre."""
+LARGEUR = 300
+
+
+def _barres(valeurs, largeur=LARGEUR, hauteur=HAUTEUR):
+    """Convertit une série en rectangles SVG prêts à afficher (lisibles en clair et en sombre)."""
     maximum = max(valeurs + [1])
-    return [max(round((v / maximum) * (hauteur - 4), 1), (2 if v else 0)) for v in valeurs]
+    pas = largeur / len(valeurs)
+    rects = []
+    for i, v in enumerate(valeurs):
+        h = max(round((v / maximum) * (hauteur - 4), 1), (2 if v else 0))
+        rects.append({"x": round(i * pas, 1), "y": round(hauteur - h, 1), "h": h})
+    return rects
 
 
 def activite_30_jours():

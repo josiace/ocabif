@@ -470,7 +470,7 @@ def renvoyer_evenement(request, pk):
         evenement.statut = EvenementGrowth.EN_ATTENTE
         evenement.prochaine_tentative = timezone.now()
         evenement.save(update_fields=["statut", "prochaine_tentative"])
-        mesure.envoyer_en_arriere_plan()
+        mesure.declencher_envoi(immediat=True)
         messages.success(request, "Renvoi programmé (en arrière-plan).")
     return redirect("comptes:gestion")
 
