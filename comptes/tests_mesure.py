@@ -284,7 +284,7 @@ class DeclenchementTests(TestCase):
     def setUp(self):
         super().setUp()
         mesure._derniere_verification = time.monotonic() + 3600  # pas d'envoi parasite
-        # le thread d'arrière-plan d'un test précédent peut encore tenir le verrou
+        # le thread d'arriere-plan d'un test precedent peut encore tenir le verrou
         for _ in range(200):
             if not mesure._verrou_envoi.locked():
                 break
@@ -292,7 +292,7 @@ class DeclenchementTests(TestCase):
 
     @staticmethod
     def _thread_synchrone():
-        """Remplace Thread par un exécuteur immédiat (aucun vrai thread en test)."""
+        """Remplace Thread par un executeur immediat (aucun vrai thread en test)."""
         def fabrique(target=None, daemon=None):
             class Faux:
                 def start(inner):
@@ -302,24 +302,29 @@ class DeclenchementTests(TestCase):
 
     def test_envoi_declenche_apres_commit(self):
         membre = creer_membre()
-        with mock.patch.object(mesure, "_post", return_value=(True, 200, "")) as faux_post:
-            with self.captureOnCommitCallbacks(execute=False), self._thread_synchrone():
+        # le patch de Thread doit rester actif quand les callbacks on_commit s'executent :
+        # il est entre en premier et sort donc en dernier.
+        with self._thread_synchrone(), mock.patch.object(mesure, "_post", return_value=(True, 200, "")) as faux_post:
+            with self.captureOnCommitCallbacks(execute=False):
                 mesure.enregistrer_evenement(membre, "signup")
-            faux_post.assert_not_called()  # tant que la transaction n'est pas validée
-            with self.captureOnCommitCallbacks(execute=True), self._thread_synchrone():
+            faux_post.assert_not_called()  # tant que la transaction n'est pas validee
+            with self.captureOnCommitCallbacks(execute=True):
                 mesure.enregistrer_evenement(membre, "annonce")
             faux_post.assert_called()
 
     def test_declenchement_n_interroge_pas_la_base_dans_le_thread_appelant(self):
         membre = creer_membre()
         mesure.enregistrer_evenement(membre, "signup")
-        mesure._derniere_verification = 0.0  # limiteur arrivé à terme
-        with mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
+        mesure._derniere_verification = 0.0  # limiteur arrive a terme
+        with self._thread_synchrone(), \
+             mock.patch.object(mesure, "a_envoyer", return_value=False), \
+             mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
             with self.assertNumQueries(0):
-                mesure.declencher_envoi()  # la vérification de la file part en arrière-plan
+                mesure.declencher_envoi()  # la verification de la file part en arriere-plan
 
     def test_limiteur_une_verification_par_5_minutes_par_processus(self):
-        with self._thread_synchrone() as faux_thread:
+        with self._thread_synchrone() as faux_thread, \
+             mock.patch.object(mesure, "_post", return_value=(True, 200, "")):
             mesure._derniere_verification = 0.0
             self.assertTrue(mesure.config_ok(), "config_growth")
             self.assertFalse(mesure._verrou_envoi.locked(), "verrou")
@@ -328,5 +333,5 @@ class DeclenchementTests(TestCase):
             mesure.declencher_envoi()  # dans l'intervalle : rien ne part
             self.assertEqual(mesure._derniere_verification, premier)
             self.assertEqual(faux_thread.call_count, 1)
-            mesure.declencher_envoi(immediat=True)  # après un enregistrement : ça part
+            mesure.declencher_envoi(immediat=True)  # apres un enregistrement : ca part
             self.assertEqual(faux_thread.call_count, 2)
