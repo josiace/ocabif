@@ -279,6 +279,7 @@ class EvenementUniqueTests(TestCase):
 
 
 @override_settings(GROWTH_URL="https://growth.example", GROWTH_KEY="cle-test")
+@override_settings(GROWTH_URL="https://growth.example", GROWTH_KEY="cle-test")
 class DeclenchementTests(TestCase):
     def setUp(self):
         super().setUp()
