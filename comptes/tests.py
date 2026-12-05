@@ -317,3 +317,57 @@ class InscriptionMondeTests(TestCase):
         r = self.client.post(reverse("comptes:inscription"), donnees_inscription(ville=""))
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Choisissez votre ville.")
+
+
+class DeviseAffichageTests(TestCase):
+    """Conversion informative à l'affichage : taux statiques, FCFA référence, aucun service externe."""
+
+    def setUp(self):
+        from .testutils import creer_annonce, creer_membre
+
+        self.membre = creer_membre("devise@example.com")
+        self.annonce = creer_annonce(self.membre)
+
+    def test_defaut_fcfa_pour_anonyme(self):
+        r = self.client.get("/annonces/")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "prix-conv")
+        self.assertContains(r, "FCFA")
+
+    def test_devise_du_pays_du_profil(self):
+        from .models import Pays
+
+        self.membre.profil.pays = Pays.objects.get(code="FR")
+        self.membre.profil.save(update_fields=["pays"])
+        self.client.force_login(self.membre)
+        r = self.client.get("/annonces/")
+        self.assertContains(r, "prix-conv")
+        self.assertContains(r, "≈ 23 €")  # 15 000 XOF
+
+    def test_cookie_de_preference(self):
+        self.client.cookies["ocdevise"] = "USD"
+        r = self.client.get("/annonces/")
+        self.assertContains(r, "≈ 25 $")  # 15 000 × 0,00167
+
+    def test_cookie_inconnu_retourne_au_fcfa(self):
+        self.client.cookies["ocdevise"] = "XXX"
+        r = self.client.get("/annonces/")
+        self.assertNotContains(r, "prix-conv")
+
+    def test_pays_devise_absente_de_la_table_retourne_au_fcfa(self):
+        from .models import Pays
+
+        self.membre.profil.pays = Pays.objects.get(code="FR")
+        self.membre.profil.save(update_fields=["pays"])
+        Pays.objects.filter(code="FR").update(devise="ZZZ")
+        self.client.force_login(self.membre)
+        r = self.client.get("/annonces/")
+        self.assertNotContains(r, "prix-conv")
+
+    def test_parite_fixe_eur(self):
+        from annonces.devises import convertir
+
+        self.assertEqual(convertir(65596, "EUR"), 100)
+        self.assertIsNone(convertir(15000, "XOF"))
+        self.assertIsNone(convertir(15000, "ZZZ"))
+        self.assertEqual(convertir(500, "USD"), 1)  # jamais « ≈ 0 »

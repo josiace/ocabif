@@ -7,7 +7,7 @@ from .models import CanalVerification, DemandeVerification, Filiere, Pays, Profi
 
 @admin.register(Pays)
 class PaysAdmin(admin.ModelAdmin):
-    list_display = ("code", "nom")
+    list_display = ("code", "nom", "devise")
     search_fields = ("nom", "code")
 
 

@@ -14,7 +14,7 @@
 <article class="detail-demande">
   <p><span class="badge badge-warning">{% icone "search" %} Je cherche</span></p>
   <h1>{{ demande.titre }}</h1>
-  <p class="detail-prix">{% if demande.budget_max %}<span class="prix-u">Budget jusqu'à</span> {{ demande.budget_max|prix_html }}{% else %}<span class="discret">Budget à discuter</span>{% endif %}</p>
+  <p class="detail-prix">{% if demande.budget_max %}<span class="prix-u">Budget jusqu'à</span> {% prix_local demande.budget_max %}{% else %}<span class="discret">Budget à discuter</span>{% endif %}</p>
   <dl class="fiche">
     <dt>Catégorie</dt><dd>{{ demande.categorie.nom }}</dd>
     <dt>Lieu</dt><dd>{% if demande.lieu %}{{ demande.lieu }}, {% endif %}{{ demande.ville }}</dd>

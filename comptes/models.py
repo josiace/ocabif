@@ -35,6 +35,7 @@ class Pays(models.Model):
 
     code = models.CharField("code ISO", max_length=2, unique=True)
     nom = models.CharField(max_length=60, unique=True)
+    devise = models.CharField("devise (ISO 4217)", max_length=3, default="XOF")
 
     class Meta:
         ordering = ["nom"]

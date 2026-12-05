@@ -29,7 +29,7 @@
 
   <div class="detail-infos">
     <h1>{{ annonce.titre }}</h1>
-    <p class="detail-prix">{{ annonce.prix|prix_html }}{% if annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}</p>
+    <p class="detail-prix">{% prix_local annonce.prix %}{% if annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}</p>
     <dl class="fiche">
       <dt>État</dt><dd>{{ annonce.get_etat_display }}</dd>
       <dt>Lieu</dt><dd>{% if annonce.lieu %}{{ annonce.lieu }}, {% endif %}{{ annonce.ville }}</dd>
@@ -111,7 +111,7 @@
 {% block barre %}
 {% if annonce.est_publiee and not proprietaire %}
 <div class="barre-contact">
-  <p class="carte-prix">{{ annonce.prix|prix_html }}</p>
+  <p class="carte-prix">{% prix_local annonce.prix %}</p>
   <a class="btn btn-accent" href="#contact">{% icone "message-circle" %} Écrire au vendeur</a>
 </div>
 {% endif %}

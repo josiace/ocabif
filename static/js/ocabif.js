@@ -153,3 +153,14 @@
     maj();
   });
 })();
+
+// Devise d'affichage : choix mémorisé dans un cookie, rechargement immédiat.
+(function () {
+  "use strict";
+  var choix = document.getElementById("choix-devise");
+  if (!choix) return;
+  choix.addEventListener("change", function () {
+    document.cookie = "ocdevise=" + encodeURIComponent(choix.value) + ";path=/;max-age=31536000;samesite=Lax";
+    location.reload();
+  });
+})();
