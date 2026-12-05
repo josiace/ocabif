@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from avis import services as ventes
 from avis.services import stats_utilisateur
+from comptes import mesure
 from comptes.decorators import membre_actif_requis
 from comptes.models import Profil
 from demandes.models import Demande, demandes_pour_annonce
@@ -270,6 +271,8 @@ def _traiter_formulaire(request, form, annonce=None):
         else:
             objet.publier()
             profil.noter_publication()
+            if not Annonce.objects.filter(vendeur=request.user, statut=Annonce.PUBLIEE).exclude(pk=objet.pk).exists():
+                mesure.enregistrer_evenement(request.user, "annonce")  # première annonce publiée
             if profil.telephone_verifie:
                 messages.success(request, "Votre annonce est en ligne !")
             else:
@@ -354,6 +357,8 @@ def publier(request, pk):
     else:
         annonce.publier()
         request.user.profil.noter_publication()
+        if not Annonce.objects.filter(vendeur=request.user, statut=Annonce.PUBLIEE).exclude(pk=annonce.pk).exists():
+            mesure.enregistrer_evenement(request.user, "annonce")  # première annonce publiée
         return redirect("annonces:publiee", pk=pk)
     return redirect("annonces:mes_annonces")
 
