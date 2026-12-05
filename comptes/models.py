@@ -104,6 +104,10 @@ class Profil(models.Model):
     source_inscription = models.CharField("source d'inscription", max_length=60, blank=True, default="")
     contenu_inscription = models.CharField("contenu (utm_content)", max_length=60, blank=True, default="")
     campagne_inscription = models.CharField("campagne (utm_campaign)", max_length=100, blank=True, default="")
+    date_confirmation_telephone = models.DateTimeField(
+        "date de confirmation du téléphone", null=True, blank=True,
+        help_text="Renseignée à toute confirmation du téléphone (message, code de secours, administration).",
+    )
 
     class Meta:
         verbose_name = "profil"
@@ -418,7 +422,9 @@ class DemandeVerification(models.Model):
         profil.telephone_verifie = True
         profil.telephone_refuse = False
         profil.motif_refus_telephone = ""
-        profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone"])
+        if profil.date_confirmation_telephone is None:
+            profil.date_confirmation_telephone = self.traite_le
+        profil.save(update_fields=["telephone_verifie", "telephone_refuse", "motif_refus_telephone", "date_confirmation_telephone"])
         # Toute confirmation clôture les autres demandes et codes en attente du membre :
         # plus rien à traiter pour l'équipe, aucun risque de refus sur un profil confirmé.
         DemandeVerification.objects.filter(utilisateur=self.utilisateur, statut=self.EN_ATTENTE).exclude(pk=self.pk).update(
