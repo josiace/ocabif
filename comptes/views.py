@@ -50,7 +50,7 @@ def inscription(request):
         login(request, utilisateur, backend="comptes.backends.ConnexionLimitee")
         messages.success(request, "Bienvenue sur Ocabif ! Sur la page suivante, envoyez le message de confirmation depuis votre WhatsApp.")
         return redirect("comptes:verification")
-    return render(request, "comptes/inscription.html", {"form": form, "meta_title": "Créer un compte étudiant"})
+    return render(request, "comptes/inscription.html", {"form": form, "meta_title": "Créer un compte"})
 
 
 @login_required

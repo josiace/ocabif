@@ -57,7 +57,7 @@
     {% elif annonce.est_publiee %}
       {% if not user.is_authenticated %}
         <div class="contact" id="contact">
-          <p><strong>Écrivez au vendeur</strong><br>Connectez-vous avec votre compte étudiant vérifié.</p>
+          <p><strong>Écrivez au vendeur</strong><br>Connectez-vous avec votre compte vérifié.</p>
           <div class="actions"><a class="btn btn-accent" href="{% url 'comptes:connexion' %}?next={{ request.path|urlencode }}">Se connecter</a>
           <a class="btn btn-secondaire" href="{% url 'comptes:inscription' %}">Créer un compte</a></div>
         </div>

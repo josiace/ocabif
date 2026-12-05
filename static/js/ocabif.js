@@ -130,6 +130,20 @@
   });
 })();
 
+// Inscription : la filière n'est proposée qu'aux étudiants (sans JavaScript, le champ reste visible et validé côté serveur).
+(function () {
+  "use strict";
+  var bloc = document.getElementById("bloc-filiere");
+  if (!bloc) return;
+  var radios = document.querySelectorAll('input[name="type_compte"]');
+  var maj = function () {
+    var choisi = document.querySelector('input[name="type_compte"]:checked');
+    if (choisi) bloc.hidden = choisi.value !== "etudiant";
+  };
+  radios.forEach(function (r) { r.addEventListener("change", maj); });
+  maj();
+})();
+
 // Inscription : villes filtrées par pays, champs « Autre » révélés à la demande.
 (function () {
   "use strict";

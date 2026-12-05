@@ -69,8 +69,8 @@ def accueil(request):
     return render(request, "annonces/accueil.html", {
         "annonces": recentes, "categories": categories, "jsonld": jsonld,
         "demandes": Demande.objects.visibles().complet()[:6],
-        "meta_title": "Ocabif — Achetez et vendez d'occasion entre étudiants du monde",
-        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : objets neufs et d'occasion entre étudiants du monde. Gratuit et sûr.",
+        "meta_title": "Ocabif — Petites annonces d'occasion près de chez vous",
+        "meta_description": "Livres, matériel, téléphones, vêtements : objets neufs et d'occasion entre membres vérifiés, près de chez vous. Gratuit et sûr.",
         "canonical": _url_absolue("/"),
     })
 
@@ -107,13 +107,13 @@ def _liste(request, categorie=None):
     )
 
     if categorie:
-        titre_seo = f"{categorie.nom} d'occasion — annonces entre étudiants du monde | Ocabif"
-        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion, vendues par des étudiants du monde au numéro confirmé."
+        titre_seo = f"{categorie.nom} d'occasion — annonces entre membres vérifiés | Ocabif"
+        description = categorie.description_seo or f"Annonces de {categorie.nom.lower()} d'occasion, vendues par des membres au numéro confirmé."
         chemin = categorie.get_absolute_url()
         ariane = _fil_ariane(("Accueil", "/"), ("Annonces", "/annonces/"), (categorie.nom, chemin))
     else:
-        titre_seo = "Toutes les annonces d'occasion entre étudiants | Ocabif"
-        description = "Parcourez les annonces d'occasion publiées par des étudiants au Mali : livres, électronique, vêtements, mobilier."
+        titre_seo = "Toutes les annonces d'occasion entre membres vérifiés | Ocabif"
+        description = "Parcourez les annonces d'occasion publiées près de chez vous : livres, électronique, vêtements, mobilier."
         chemin = "/annonces/"
         ariane = _fil_ariane(("Accueil", "/"), ("Annonces", chemin))
     if request.GET.get("q"):

@@ -120,8 +120,14 @@ class Profil(models.Model):
         (VERIFIE, "Vérifié"),
         (REFUSE, "Refusé"),
     ]
+    ETUDIANT, PARTICULIER = "etudiant", "particulier"
+    TYPES_COMPTE = [(ETUDIANT, "Étudiant"), (PARTICULIER, "Particulier")]
 
     utilisateur = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profil")
+    type_compte = models.CharField(
+        "type de compte", max_length=12, choices=TYPES_COMPTE, default=ETUDIANT, db_index=True,
+        help_text="Choisi à l'inscription. Les comptes créés avant l'ouverture restent Étudiant.",
+    )
     telephone = models.CharField(max_length=20, blank=True)
     telephone_verifie = models.BooleanField(default=False)
     telephone_refuse = models.BooleanField(

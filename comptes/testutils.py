@@ -17,6 +17,7 @@ def donnees_inscription(email="fatou@example.com", telephone="76 11 22 33", **re
     """Charge utile d'inscription complète (pays/ville/filière issus des listes semées)."""
     donnees = {
         "first_name": "Fatoumata", "last_name": "Keita", "email": email, "telephone": telephone,
+        "type_compte": "etudiant",
         "pays": "ML", "ville": str(Ville.objects.get(pays__code="ML", nom="Bamako").pk),
         "filiere": str(Filiere.objects.order_by("nom").first().pk),
         "password1": "un-mot-de-passe-solide-9", "password2": "un-mot-de-passe-solide-9", "accepte": "on",

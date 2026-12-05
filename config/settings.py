@@ -30,7 +30,7 @@ SITE_NAME = "Ocabif"
 SITE_URL = os.environ.get(
     "SITE_URL", f"https://{RENDER_HOST}" if RENDER_HOST else "http://localhost:8000"
 ).rstrip("/")
-SITE_TAGLINE = "Achetez et vendez neufs et d'occasion entre étudiants du monde"
+SITE_TAGLINE = "Achetez et vendez neufs et d'occasion, près de chez vous"
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@ocabif.example")
 
 INSTALLED_APPS = [

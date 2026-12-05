@@ -23,6 +23,10 @@ def capitaliser(valeur):
 
 
 class InscriptionForm(forms.Form):
+    type_compte = forms.ChoiceField(
+        label="Je suis", choices=Profil.TYPES_COMPTE, widget=forms.RadioSelect(attrs={"data-bascule-type": "1"}),
+        error_messages={"required": "Choisissez : étudiant ou particulier."},
+    )
     first_name = forms.CharField(label="Prénom", max_length=60, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "given-name"}))
     last_name = forms.CharField(label="Nom", max_length=60, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "family-name"}))
     email = forms.EmailField(label="E-mail", widget=forms.EmailInput(attrs={**CLASSE, "autocomplete": "email"}))
@@ -37,8 +41,8 @@ class InscriptionForm(forms.Form):
     )
     ville_autre = forms.CharField(label="Votre ville", max_length=60, required=False, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "address-level2"}))
     filiere = forms.ChoiceField(
-        label="Filière / établissement", choices=[("", "Choisir…")], widget=forms.Select(attrs=CLASSE),
-        help_text="Filière absente de la liste ? Choisissez « Autre » : elle sera proposée aux étudiants suivants.",
+        label="Filière / établissement", choices=[("", "Choisir…")], required=False, widget=forms.Select(attrs=CLASSE),
+        help_text="Pour les étudiants. Filière absente de la liste ? Choisissez « Autre » : elle sera proposée aux membres suivants après validation.",
     )
     filiere_autre = forms.CharField(label="Votre filière", max_length=80, required=False, widget=forms.TextInput(attrs={**CLASSE}))
     password1 = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "new-password"}))
@@ -78,7 +82,17 @@ class InscriptionForm(forms.Form):
             except ValidationError as erreur:
                 self.add_error("password1", erreur)
         self._resoudre_choix(data, "pays", "ville", "ville_autre", "ville_resolue", "Indiquez le nom de votre ville.", "Choisissez votre ville.")
-        self._resoudre_choix(data, None, "filiere", "filiere_autre", "filiere_resolue", "Indiquez votre filière.", "Choisissez votre filière.")
+        if data.get("type_compte") == Profil.PARTICULIER:
+            # Filière facultative pour les particuliers : une valeur saisie est conservée, une valeur vide aussi.
+            valeur, saisie = data.get("filiere") or "", (data.get("filiere_autre") or "").strip()
+            if valeur == AUTRE and saisie:
+                data["filiere_resolue"] = ("nouvelle", capitaliser(saisie))
+            elif valeur and valeur != AUTRE:
+                data["filiere_resolue"] = ("existante", valeur)
+            else:
+                data["filiere_resolue"] = None
+        else:
+            self._resoudre_choix(data, None, "filiere", "filiere_autre", "filiere_resolue", "Indiquez votre filière.", "Choisissez votre filière.")
         return data
 
     def _resoudre_choix(self, data, champ_pays, champ_liste, champ_autre, cle_resolue, erreur_autre, erreur_vide):
@@ -105,18 +119,20 @@ class InscriptionForm(forms.Form):
         )
         profil = utilisateur.profil  # créé par le signal post_save
         profil.telephone = d["telephone"]
+        profil.type_compte = d["type_compte"]
         profil.pays = Pays.objects.get(code=d["pays"])
         genre, valeur = d["ville_resolue"]
         if genre == "nouvelle":
             profil.ville, _ = Ville.objects.get_or_create(pays=profil.pays, nom=valeur)
         else:
             profil.ville = Ville.objects.get(pk=valeur)
-        genre, valeur = d["filiere_resolue"]
-        if genre == "nouvelle":
-            profil.filiere, _ = Filiere.objects.get_or_create(nom=valeur)
-        else:
-            profil.filiere = Filiere.objects.get(pk=valeur)
-        profil.save(update_fields=["telephone", "pays", "ville", "filiere"])
+        if d.get("filiere_resolue"):
+            genre, valeur = d["filiere_resolue"]
+            if genre == "nouvelle":
+                profil.filiere, _ = Filiere.objects.get_or_create(nom=valeur)
+            else:
+                profil.filiere = Filiere.objects.get(pk=valeur)
+        profil.save(update_fields=["telephone", "type_compte", "pays", "ville", "filiere"])
         return utilisateur
 
 

@@ -34,7 +34,7 @@ def version_cache():
 def manifeste(request):
     donnees = {
         "id": "/",
-        "name": f"{settings.SITE_NAME} — petites annonces étudiantes",
+        "name": f"{settings.SITE_NAME} — petites annonces de proximité",
         "short_name": settings.SITE_NAME,
         "description": settings.SITE_TAGLINE,
         "lang": "fr",

@@ -45,7 +45,7 @@
 {% elif demande.est_active %}
   {% if not user.is_authenticated %}
     <div class="contact" id="contact">
-      <p><strong>Vous avez cet objet ?</strong><br>Connectez-vous avec votre compte étudiant vérifié pour le proposer.</p>
+      <p><strong>Vous avez cet objet ?</strong><br>Connectez-vous avec votre compte vérifié pour le proposer.</p>
       <div class="actions"><a class="btn btn-accent" href="{% url 'comptes:connexion' %}?next={{ request.path|urlencode }}">Se connecter</a>
       <a class="btn btn-secondaire" href="{% url 'comptes:inscription' %}">Créer un compte</a></div>
     </div>

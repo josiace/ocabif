@@ -45,8 +45,8 @@ def liste(request):
         "page": page, "total": page.paginator.count, "categorie": categorie, "filtres_actifs": filtres_actifs,
         "categories": Categorie.objects.filter(parent__isnull=True),
         "robots": "noindex,follow" if filtres_actifs else "index,follow",
-        "meta_title": "Je cherche : demandes d'étudiants à Bamako | Ocabif",
-        "meta_description": "Livres, matériel, téléphones… les étudiants de Bamako publient ce qu'ils cherchent. Vous l'avez ? Proposez votre objet en deux clics.",
+        "meta_title": "Je cherche : demandes d'objets près de chez vous | Ocabif",
+        "meta_description": "Livres, matériel, téléphones… les membres publient ce qu'ils cherchent près de chez eux. Vous l'avez ? Proposez votre objet en deux clics.",
         "canonical": _url_absolue(chemin) + (f"?page={page.number}" if page.number > 1 and not filtres_actifs else ""),
         "jsonld": _jsonld(_fil_ariane(("Accueil", "/"), ("Je cherche", chemin))),
     })

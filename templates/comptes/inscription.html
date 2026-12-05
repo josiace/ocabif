@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="carte-formulaire">
-  <h1>Créer un compte étudiant</h1>
-  <p class="discret">À l'inscription, envoyez le message de confirmation depuis votre WhatsApp (déjà écrit pour vous). La carte d'étudiant n'est exigée qu'après 2 publications, et elle est supprimée après validation.</p>
+  <h1>Créer un compte</h1>
+  <p class="discret">Ocabif est ouvert à tous : étudiants et particuliers. À l'inscription, envoyez le message de confirmation depuis votre WhatsApp (déjà écrit pour vous). La pièce justificative n'est exigée qu'après plusieurs publications, et elle est supprimée après validation.</p>
   <form class="formulaire" method="post" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
@@ -12,6 +12,11 @@
     </div>
     {% include "partials/champ.html" with champ=form.email %}
     {% include "partials/champ.html" with champ=form.telephone %}
+    <fieldset class="groupe{% if form.type_compte.errors %} groupe-erreur{% endif %}">
+      <legend>{{ form.type_compte.label }}</legend>
+      {{ form.type_compte }}
+      {% for erreur in form.type_compte.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </fieldset>
     {% include "partials/champ.html" with champ=form.pays %}
     {% include "partials/champ.html" with champ=form.ville %}
     <div class="groupe{% if form.ville_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_ville" hidden>
@@ -19,11 +24,13 @@
       {{ form.ville_autre }}
       {% for erreur in form.ville_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
     </div>
-    {% include "partials/champ.html" with champ=form.filiere %}
-    <div class="groupe{% if form.filiere_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_filiere" hidden>
-      <label for="{{ form.filiere_autre.id_for_label }}">{{ form.filiere_autre.label }}</label>
-      {{ form.filiere_autre }}
-      {% for erreur in form.filiere_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    <div id="bloc-filiere" data-requis-si="etudiant">
+      {% include "partials/champ.html" with champ=form.filiere %}
+      <div class="groupe{% if form.filiere_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_filiere" hidden>
+        <label for="{{ form.filiere_autre.id_for_label }}">{{ form.filiere_autre.label }}</label>
+        {{ form.filiere_autre }}
+        {% for erreur in form.filiere_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+      </div>
     </div>
     {% include "partials/champ.html" with champ=form.password1 %}
     {% include "partials/champ.html" with champ=form.password2 %}
