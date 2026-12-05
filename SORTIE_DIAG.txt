@@ -1,10 +1,62 @@
 Creating test database for alias 'default'...
 ../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/runner/work/ocabif/ocabif/staticfiles/
   mw_instance = middleware(adapted_handler)
-............................................................................FException in thread Thread-1 (travail):
+............................................................................Exception in thread Thread-1 (travail):
 Traceback (most recent call last):
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
-F    return self.cursor.execute(sql, params)
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
+    return super().execute(query, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.OperationalError: database table is locked: comptes_evenementgrowth
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "/home/runner/work/ocabif/ocabif/comptes/mesure.py", line 213, in travail
+    if immediat or a_envoyer():
+                   ^^^^^^^^^^^
+  File "/home/runner/work/ocabif/ocabif/comptes/mesure.py", line 159, in a_envoyer
+    return EvenementGrowth.objects.filter(statut=EvenementGrowth.EN_ATTENTE).exists() or (
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/query.py", line 1483, in exists
+    return self.query.has_results(using=self.db)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/query.py", line 686, in has_results
+    return compiler.has_results()
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1616, in has_results
+F    return bool(self.execute_sql(SINGLE))
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1648, in execute_sql
+    cursor.execute(sql, params)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+Exception in thread Thread-2 (travail):
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/utils.py", line 94, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
+    return super().execute(query, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.OperationalError: database table is locked: comptes_evenementgrowth
+    return self.cursor.execute(sql, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
     return super().execute(query, params)
@@ -51,7 +103,7 @@ Traceback (most recent call last):
     return super().execute(query, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 django.db.utils.OperationalError: database table is locked: comptes_evenementgrowth
-............................................................................................................................
+.............................................................................................................................
 ======================================================================
 FAIL: test_envoi_declenche_apres_commit (comptes.tests_mesure.DeclenchementTests.test_envoi_declenche_apres_commit)
 ----------------------------------------------------------------------
@@ -62,18 +114,10 @@ Traceback (most recent call last):
     raise AssertionError(msg)
 AssertionError: Expected '_post' to have been called.
 
-======================================================================
-FAIL: test_limiteur_une_verification_par_5_minutes_par_processus (comptes.tests_mesure.DeclenchementTests.test_limiteur_une_verification_par_5_minutes_par_processus)
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/runner/work/ocabif/ocabif/comptes/tests_mesure.py", line 328, in test_limiteur_une_verification_par_5_minutes_par_processus
-    self.assertEqual(faux_thread.call_count, 1)
-AssertionError: 0 != 1
+Ran 204 tests in 3.957s
 
-----------------------------------------------------------------------
-Ran 204 tests in 3.574s
-
-FAILED (failures=2)
+FAILED (failures=1)
 Destroying test database for alias 'default'...
 Found 204 test(s).
 System check identified no issues (0 silenced).
