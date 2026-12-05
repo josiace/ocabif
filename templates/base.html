@@ -103,7 +103,10 @@
     <a class="onglet onglet-vendre" href="{% url 'annonces:creer' %}"><span class="bulle">{% icone "plus" %}</span><span>Vendre</span></a>
     {% if user.is_authenticated %}
       <a class="onglet {% if vue|slice:':10' == 'messagerie' %}actif{% endif %}" href="{% url 'messagerie:liste' %}">{% icone "message-circle" %}<span>Messages</span>{% if nb_non_lus %}<span class="pastille">{{ nb_non_lus }}</span>{% endif %}</a>
-      <a class="onglet {% if vue|slice:':7' == 'comptes' or vue == 'annonces:mes_annonces' %}actif{% endif %}" href="{% url 'comptes:mon_compte' %}">{% icone "circle-user" %}<span>Compte</span></a>
+      {% if user.is_staff %}
+      <a class="onglet {% if vue == 'comptes:gestion' %}actif{% endif %}" href="{% url 'comptes:gestion' %}">{% icone "shield-check" %}<span>Gestion</span></a>
+      {% endif %}
+      <a class="onglet {% if vue|slice:':7' == 'comptes' and vue != 'comptes:gestion' or vue == 'annonces:mes_annonces' %}actif{% endif %}" href="{% url 'comptes:mon_compte' %}">{% icone "circle-user" %}<span>Compte</span></a>
     {% else %}
       <a class="onglet" href="{% url 'messagerie:liste' %}">{% icone "message-circle" %}<span>Messages</span></a>
       <a class="onglet {% if vue == 'comptes:connexion' or vue == 'comptes:inscription' %}actif{% endif %}" href="{% url 'comptes:connexion' %}">{% icone "circle-user" %}<span>Connexion</span></a>

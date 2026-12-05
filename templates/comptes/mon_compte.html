@@ -36,6 +36,16 @@
   {% empty %}<p class="discret">Pas encore d'avis. Ils apparaissent après vos premières ventes ou achats.</p>{% endfor %}
 </section>
 
+{% if user.is_staff %}
+<section>
+  <h2>Équipe</h2>
+  <p>
+    <a class="btn btn-secondaire btn-petit" href="{% url 'comptes:gestion' %}">{% icone "shield-check" %} Gestion</a>
+    <a class="btn btn-secondaire btn-petit" href="{% url 'admin:index' %}">{% icone "sliders-horizontal" %} Administration</a>
+  </p>
+</section>
+{% endif %}
+
 <form class="en-ligne" action="{% url 'comptes:deconnexion' %}" method="post" data-vider-cache>{% csrf_token %}<button class="btn btn-clair btn-petit" type="submit">Se déconnecter</button></form>
 
 <p class="discret">Compte : {{ user.email }} · {{ profil.telephone }} · {{ profil.get_faculte_display }}</p>
