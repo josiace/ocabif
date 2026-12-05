@@ -477,7 +477,7 @@ def renvoyer_evenement(request, pk):
 @require_POST
 def tester_connexion(request):
     """Bouton « Tester la connexion » vers Growth Copilot (/api/ping/)."""
-    ok, message = tester_connexion_growth()
+    ok, message = mesure.tester_connexion()
     (messages.success if ok else messages.error)(request, message)
     return redirect("comptes:gestion")
 
