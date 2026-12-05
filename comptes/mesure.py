@@ -3,6 +3,7 @@ import json
 import re
 import threading
 import uuid
+from datetime import date as date_cls
 from datetime import timedelta
 from urllib.parse import urlparse
 from urllib import request as urlrequest
@@ -74,8 +75,8 @@ def attribution_du_cookie(request):
     brut = request.COOKIES.get(COOKIE_UTM, "")
     try:
         donnees = json.loads(brut)
-        jour = timezone.datetime.fromisoformat(donnees.get("d", ""))
-        if timezone.localdate() - jour.date() > timedelta(days=COOKIE_UTM_JOURS):
+        jour = date_cls.fromisoformat(donnees.get("d", ""))
+        if (timezone.localdate() - jour).days > COOKIE_UTM_JOURS:
             return {}
         return {
             "source_inscription": str(donnees.get("s", ""))[:60],
