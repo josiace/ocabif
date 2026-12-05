@@ -37,10 +37,10 @@ class Migration(migrations.Migration):
                 "verbose_name": "visites d'un jour (source)",
                 "verbose_name_plural": "visites d'un jour (source)",
                 "ordering": ["-jour", "-total"],
+                "constraints": [
+                    models.UniqueConstraint(fields=("jour", "source"), name="visite_unique_par_jour_et_source"),
+                ],
             },
-            constraints=[
-                models.UniqueConstraint(fields=("jour", "source"), name="visite_unique_par_jour_et_source"),
-            ],
         ),
         migrations.CreateModel(
             name="EvenementGrowth",
