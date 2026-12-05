@@ -70,7 +70,7 @@ def accueil(request):
         "annonces": recentes, "categories": categories, "jsonld": jsonld,
         "demandes": Demande.objects.visibles().complet()[:6],
         "meta_title": "Ocabif — Achetez et vendez d'occasion entre étudiants à Bamako",
-        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : petites annonces d'occasion entre étudiants au Mali. Gratuit, sûr, local.",
+        "meta_description": "Livres, matériel de médecine, téléphones, vêtements : petites annonces neuves et d'occasion entre étudiants au Mali. Gratuit, sûr, local.",
         "canonical": _url_absolue("/"),
     })
 
