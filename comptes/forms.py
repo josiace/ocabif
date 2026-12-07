@@ -148,7 +148,11 @@ class LieuVisiteurForm(ChampsLieuMixin):
 
 
 class ConnexionForm(AuthenticationForm):
-    username = forms.CharField(label="E-mail", widget=forms.EmailInput(attrs={**CLASSE, "autofocus": True, "autocomplete": "email"}))
+    error_messages = {"invalid_login": "E-mail, nom d'utilisateur ou mot de passe incorrect."}
+    username = forms.CharField(
+        label="E-mail ou nom d'utilisateur",
+        widget=forms.TextInput(attrs={**CLASSE, "autofocus": True, "autocomplete": "username"}),
+    )
     password = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "current-password"}))
 
     def clean_username(self):
