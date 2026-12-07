@@ -26,6 +26,7 @@ class ManifesteTests(TestCase):
         self.assertIn('rel="manifest"', html)
         self.assertIn("apple-touch-icon", html)
         self.assertIn("pwa.js", html)
+        self.assertIn('id="intro"', html)                         # intro de première visite
 
 
 class ServiceWorkerTests(TestCase):
@@ -59,6 +60,7 @@ class ServiceWorkerTests(TestCase):
     def test_page_demarrage(self):
         r = self.client.get(reverse("pwa:demarrage"))
         self.assertContains(r, "démarre")
+        self.assertContains(r, "près de chez vous")               # slogan de marque
         self.assertIn("noindex", r["X-Robots-Tag"])
         self.assertIsNone(r.get("X-Ocabif-Hors-Ligne"))          # jamais gardée comme page hors ligne
 

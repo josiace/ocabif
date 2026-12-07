@@ -120,6 +120,17 @@
   {% endwith %}
 
   {% block barre %}{% endblock %}
+
+  <div id="intro" class="intro" hidden aria-hidden="true">
+    <p class="intro-marque"><span class="intro-tuile">O</span><span class="intro-lettre">c</span><span class="intro-lettre">a</span><span class="intro-lettre">b</span><span class="intro-lettre">i</span><span class="intro-lettre">f</span></p>
+    <p class="intro-slogan">{{ SITE_TAGLINE }}</p>
+    <span class="intro-etoile intro-e1">✦</span>
+    <span class="intro-etoile intro-e2">✦</span>
+    <span class="intro-etoile intro-e3">✦</span>
+    <span class="intro-etoile intro-e4">✦</span>
+    <span class="intro-etoile intro-e5">✦</span>
+  </div>
+
   <script src="{% static 'js/ocabif.js' %}" defer></script>
   <script src="{% static 'js/pwa.js' %}" data-sw="{% url 'pwa:sw' %}" defer></script>
   {% block scripts %}{% endblock %}

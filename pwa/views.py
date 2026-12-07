@@ -25,7 +25,7 @@ def version_cache():
         for nom in FICHIERS_VERSION:
             chemin = settings.BASE_DIR / "static" / nom
             h.update(chemin.read_bytes() if chemin.exists() else b"")
-        h.update(b"sw-2")  # à incrémenter si la logique du service worker change
+        h.update(b"sw-3")  # à incrémenter si la logique du service worker change
         _version = h.hexdigest()[:10]
     return _version
 
@@ -87,6 +87,6 @@ def hors_ligne(request):
 
 def demarrage(request):
     # Précachée par le service worker : affichée pendant le réveil du serveur (Render gratuit).
-    reponse = render(request, "pwa/demarrage.html", {"SITE_NAME": settings.SITE_NAME})
+    reponse = render(request, "pwa/demarrage.html", {"SITE_NAME": settings.SITE_NAME, "SITE_TAGLINE": settings.SITE_TAGLINE})
     reponse["X-Robots-Tag"] = "noindex"
     return reponse
