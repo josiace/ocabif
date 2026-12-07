@@ -8,7 +8,7 @@ from django.db import transaction
 from annonces.images import preparer_image
 
 from .backends import est_bloque
-from .lieux import capitaliser
+from .lieux import capitaliser, trouver_ou_creer
 from .lieux_forms import ChampsLieuMixin
 from .models import Filiere, Pays, Profil, Signalement
 from .phone import normaliser_telephone
@@ -100,6 +100,7 @@ class InscriptionForm(ChampsLieuMixin):
     @transaction.atomic
     def save(self):
         d = self.cleaned_data
+        self.resoudre_lieux()  # ville / quartier « Autre » créés ici seulement, formulaire entièrement valide
         utilisateur = User.objects.create_user(
             username=d["email"], email=d["email"], password=d["password1"],
             first_name=d["first_name"].strip(), last_name=d["last_name"].strip(),
@@ -113,7 +114,8 @@ class InscriptionForm(ChampsLieuMixin):
         if d.get("filiere_resolue"):
             genre, valeur = d["filiere_resolue"]
             if genre == "nouvelle":
-                profil.filiere, _ = Filiere.objects.get_or_create(nom=valeur)
+                # Déduplication par clé insensible : « ASTRONOMIE » et « Astronomie » sont la même filière.
+                profil.filiere, _ = trouver_ou_creer(Filiere.objects, valeur)
             else:
                 profil.filiere = Filiere.objects.get(pk=valeur)
         profil.save(update_fields=["telephone", "type_compte", "pays", "ville", "quartier", "filiere"])

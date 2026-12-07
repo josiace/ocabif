@@ -1,8 +1,9 @@
-"""Filtre de proximité : mon quartier, puis ma ville, puis mon pays.
+"""Filtre de proximité : ma ville par défaut (mon quartier d'abord), puis mon pays.
 
 Le membre connecté est localisé par son profil ; le visiteur non connecté par un cookie
 (`oclieu`). Sans lieu connu, tout est affiché (le contenu indexé ne dépend donc pas du
-cookie) et un sélecteur propose de choisir. Le tri se fait en base de données
+cookie) et un sélecteur propose de choisir. La portée par défaut est « Ma ville » ;
+« Mon quartier » reste un filtre à choisir. Le tri se fait en base de données
 (`Case`/`When` annoté `prox`, soutenu par les index statut+quartier / ville / pays).
 """
 from django.db.models import Case, IntegerField, Value, When
@@ -38,9 +39,8 @@ def _lieu_cookie(request):
 
 
 def _portee_par_defaut(lieu):
-    pays, ville, quartier = lieu
-    if quartier:
-        return "quartier"
+    """Par défaut « Ma ville » : tout le monde y retrouve ses annonces, quartier compris."""
+    pays, ville, _quartier = lieu
     if ville:
         return "ville"
     if pays:
@@ -91,12 +91,18 @@ def filtrer_proximite(qs, prox):
 
 
 def tri_proximite(qs, prox, champ_date="-date_publication"):
-    """Tri en base : mon quartier d'abord, puis ma ville, puis mon pays, puis le reste."""
+    """Tri en base : mon quartier d'abord, puis le reste de ma ville, puis mon pays, puis le reste."""
     quartier, ville, pays = prox["quartier"], prox["ville"], prox["pays"]
+    if prox["portee"] == "quartier" and quartier:
+        return qs.order_by(champ_date)  # un seul quartier concerné : le tri par proximité n'apporte rien
+    if prox["portee"] == "ville" and ville:
+        if not quartier:
+            return qs.order_by(champ_date)  # une seule ville concernée, sans quartier connu
+        return qs.annotate(
+            prox=Case(When(quartier=quartier, then=Value(0)), default=Value(1), output_field=IntegerField())
+        ).order_by("prox", champ_date)  # mon quartier d'abord, puis le reste de ma ville
     if not (quartier or ville or pays):
         return qs.order_by(champ_date)
-    if (prox["portee"] == "quartier" and quartier) or (prox["portee"] == "ville" and ville and not quartier):
-        return qs.order_by(champ_date)  # un seul niveau concerné : le tri par proximité n'apporte rien
     whens = []
     if quartier:
         whens.append(When(quartier=quartier, then=Value(0)))
@@ -108,7 +114,11 @@ def tri_proximite(qs, prox, champ_date="-date_publication"):
 
 
 def sections_elargies(modele_objects, prox, champ_date="-date_publication"):
-    """Quand il y a peu de résultats près de moi : sections élargies clairement titrées (jamais de page vide)."""
+    """Quand il y a peu de résultats près de moi : sections élargies clairement titrées (jamais de page vide).
+
+    `modele_objects` doit déjà porter les mêmes filtres que la liste (mots-clés, catégorie,
+    état, prix) : l'élargissement ne joue que sur le rayon géographique, jamais sur la recherche.
+    """
     sections = []
     if prox["portee"] == "quartier" and prox["ville"]:
         extra = modele_objects.filter(ville=prox["ville"])

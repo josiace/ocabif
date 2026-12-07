@@ -24,16 +24,24 @@ def cle_nom(texte):
     return sans_accents.lower()
 
 
+def trouver(queryset, nom, **criteres):
+    """Cherche par clé insensible (majuscules, accents, espaces) sans rien créer."""
+    cle = cle_nom(nom)
+    for objet in queryset.filter(**criteres):
+        if cle_nom(objet.nom) == cle:
+            return objet
+    return None
+
+
 def trouver_ou_creer(queryset, nom, **criteres):
     """Cherche par clé insensible (majuscules, accents, espaces) puis crée si absent.
 
     Renvoie (objet, cree). Les nouveaux objets (villes, quartiers, filières) ne sont
     pas validés : invisibles aux autres jusqu'à validation par l'équipe.
     """
-    cle = cle_nom(nom)
-    for objet in queryset.filter(**criteres):
-        if cle_nom(objet.nom) == cle:
-            return objet, False
+    objet = trouver(queryset, nom, **criteres)
+    if objet is not None:
+        return objet, False
     return queryset.model.objects.get_or_create(
         nom=normaliser_nom(nom, queryset.model._meta.get_field("nom").max_length), **criteres
     )[0], True

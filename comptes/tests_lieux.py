@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from comptes.lieux import cle_nom, trouver_ou_creer
-from comptes.models import Filiere, Pays, Quartier, Ville
+from comptes.models import Filiere, Pays, Profil, Quartier, Ville
 from comptes.testutils import bamako, creer_annonce, creer_membre, donnees_lieu, donnees_inscription
 
 from annonces.forms import AnnonceForm
@@ -31,6 +31,29 @@ class DedoublonnageTests(TestCase):
             ville="autre", ville_autre="BÀMAKO  ", quartier="",
         ))
         self.assertFalse(Ville.objects.filter(nom__iexact="bamako").exclude(nom="Bamako").exists())
+
+    def test_inscription_filiere_majuscules_ne_cree_pas_de_doublon(self):
+        self.client.post(reverse("comptes:inscription"), donnees_inscription(
+            email="aminata@example.com", telephone="76 10 20 30",
+            filiere="autre", filiere_autre="ASTRONOMIE",
+        ))
+        self.client.logout()
+        self.client.post(reverse("comptes:inscription"), donnees_inscription(
+            email="moussa@example.com", telephone="76 20 30 40",
+            filiere="autre", filiere_autre="Astronomie",
+        ))
+        self.assertEqual(Filiere.objects.filter(nom__iexact="astronomie").count(), 1)
+        premiere = Profil.objects.get(utilisateur__email="aminata@example.com").filiere
+        seconde = Profil.objects.get(utilisateur__email="moussa@example.com").filiere
+        self.assertEqual(premiere, seconde)
+
+    def test_mot_de_passe_invalide_ne_cree_aucune_ville(self):
+        r = self.client.post(reverse("comptes:inscription"), donnees_inscription(
+            ville="autre", ville_autre="Kati", quartier="",
+            password1="court", password2="court",
+        ))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Ville.objects.filter(nom__iexact="kati").exists())
 
 
 class FormulairesLieuTests(TestCase):
@@ -96,6 +119,8 @@ class FormulairesLieuTests(TestCase):
             profil=self.membre.profil,
         )
         self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.cleaned_data["ville_obj"])  # clean() ne crée rien, il mémorise la saisie
+        form.resoudre_lieux()  # appelé par save(), une fois le formulaire entièrement valide
         ville = Ville.objects.get(nom="Ouélessébougou")
         self.assertFalse(ville.validee)
         self.assertEqual(form.cleaned_data["ville_obj"], ville)

@@ -9,7 +9,7 @@ import json
 from django import forms
 from django.utils.safestring import mark_safe
 
-from .lieux import capitaliser, trouver_ou_creer
+from .lieux import capitaliser, trouver, trouver_ou_creer
 from .models import Pays, Quartier, Ville
 
 CLASSE = {"class": "champ"}
@@ -111,6 +111,9 @@ class ChampsLieuMixin(forms.Form):
 
     # --- validation serveur ---
     def clean(self):
+        """Contrôle la saisie sans rien créer : la ville ou le quartier « Autre » n'est
+        mémorisé que dans cleaned_data (`ville_saisie` / `quartier_saisie`), la création
+        ayant lieu dans save() via `resoudre_lieux()`, une fois le formulaire valide."""
         data = super().clean()
         code_pays, ville_pk, quartier_pk = data.get("pays"), data.get("ville") or "", data.get("quartier") or ""
         if not code_pays:
@@ -124,7 +127,9 @@ class ChampsLieuMixin(forms.Form):
             if not saisie:
                 self.add_error("ville_autre", "Indiquez le nom de votre ville.")
             else:
-                ville_obj, _cree = trouver_ou_creer(Ville.objects, saisie, pays=pays_obj)
+                ville_obj = trouver(Ville.objects, saisie, pays=pays_obj)  # recherche seule, jamais de création
+                if ville_obj is None:
+                    data["ville_saisie"] = capitaliser(saisie)
         elif ville_pk:
             ville_obj = pays_obj.villes.filter(pk=ville_pk).first() if pays_obj else None
             if ville_obj is None:
@@ -138,13 +143,39 @@ class ChampsLieuMixin(forms.Form):
                 if not saisie:
                     self.add_error("quartier_autre", "Indiquez le nom de votre quartier.")
                 else:
-                    quartier_obj, _cree = trouver_ou_creer(Quartier.objects, capitaliser(saisie), ville=ville_obj)
+                    quartier_obj = trouver(Quartier.objects, saisie, ville=ville_obj)  # recherche seule
+                    if quartier_obj is None:
+                        data["quartier_saisie"] = capitaliser(saisie)
             elif quartier_pk:
                 quartier_obj = ville_obj.quartiers.filter(pk=quartier_pk).first()
                 if quartier_obj is None:
                     self.add_error("quartier", "Ce quartier n'appartient pas à la ville choisie.")
             elif not self.quartier_facultatif_toujours and ville_obj.quartiers.exists():
                 self.add_error("quartier", "Choisissez votre quartier (ou « Autre »).")
+        elif data.get("ville_saisie"):
+            if quartier_pk == AUTRE:
+                saisie = (data.get("quartier_autre") or "").strip()
+                if not saisie:
+                    self.add_error("quartier_autre", "Indiquez le nom de votre quartier.")
+                else:
+                    data["quartier_saisie"] = capitaliser(saisie)
+            elif quartier_pk:
+                self.add_error("quartier", "Ce quartier n'appartient pas à la ville choisie.")
 
         data["pays_obj"], data["ville_obj"], data["quartier_obj"] = pays_obj, ville_obj, quartier_obj
         return data
+
+    def resoudre_lieux(self):
+        """Crée (sans doublons) la ville et le quartier saisis en « Autre ».
+
+        À appeler dans save(), une fois le formulaire entièrement valide : c'est le seul
+        endroit où une saisie « Autre » devient un objet en base.
+        """
+        data = self.cleaned_data
+        ville_obj = data.get("ville_obj")
+        if ville_obj is None and data.get("ville_saisie"):
+            ville_obj, _cree = trouver_ou_creer(Ville.objects, data.pop("ville_saisie"), pays=data.get("pays_obj"))
+            data["ville_obj"] = ville_obj
+        if data.get("quartier_saisie"):
+            quartier_obj, _cree = trouver_ou_creer(Quartier.objects, data.pop("quartier_saisie"), ville=ville_obj)
+            data["quartier_obj"] = quartier_obj
