@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from comptes.testutils import creer_annonce, creer_membre, donnees_lieu, image_test
+from comptes.testutils import bamako, creer_annonce, creer_membre, donnees_lieu, image_test
 
 from .images import preparer_image
 from .models import Annonce, Categorie
@@ -225,3 +225,29 @@ class PublicationTests(TestCase):
         self.assertEqual(self.client.post(reverse("annonces:supprimer", args=[publiee.pk])).status_code, 404)
         self.client.post(reverse("annonces:supprimer", args=[brouillon.pk]))
         self.assertFalse(Annonce.objects.filter(pk=brouillon.pk).exists())
+
+
+class PrefillLieuTests(TestCase):
+    """Le formulaire d'annonce reprend le lieu du membre sans le ressaisir."""
+
+    def test_prerempli_depuis_le_profil(self):
+        u = creer_membre()
+        self.client.force_login(u)
+        form = self.client.get("/annonces/nouvelle/").context["form"]
+        self.assertEqual(form["pays"].value(), "ML")
+        self.assertEqual(form["ville"].value(), str(u.profil.ville_id))
+        self.assertEqual(form["quartier"].value(), str(u.profil.quartier_id))
+
+    def test_secours_derniere_annonce_si_profil_sans_ville(self):
+        u = creer_membre()
+        u.profil.pays = None
+        u.profil.ville = None
+        u.profil.quartier = None
+        u.profil.save()
+        ville, quartier = bamako()
+        creer_annonce(u, "Ancienne annonce", ville=ville, quartier=quartier)
+        self.client.force_login(u)
+        form = self.client.get("/annonces/nouvelle/").context["form"]
+        self.assertEqual(form["pays"].value(), "ML")
+        self.assertEqual(form["ville"].value(), str(ville.pk))
+        self.assertEqual(form["quartier"].value(), str(quartier.pk))

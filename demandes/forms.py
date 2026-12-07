@@ -2,7 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from annonces.models import Categorie
-from comptes.lieux_forms import ChampsLieuMixin
+from comptes.lieux_forms import ChampsLieuMixin, lieu_de_profil, lieu_de_publication
 
 from .models import Demande
 
@@ -29,15 +29,13 @@ class DemandeForm(ChampsLieuMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["categorie"].queryset = Categorie.objects.select_related("parent").order_by("parent__ordre", "ordre", "nom")
         self.fields["categorie"].empty_label = "Choisir une catégorie"
-        if self.instance.pk and self.instance.ville_id:
-            actuel = (
-                self.instance.pays_id and self.instance.pays.code,
-                self.instance.ville_id, self.instance.quartier_id,
-            )
+        # Préremplissage depuis la recherche en cours, sinon le profil du membre,
+        # sinon sa dernière recherche (comptes anciens sans ville au profil).
+        if self.instance.pk:
+            actuel = lieu_de_publication(self.instance)
         elif self.profil is not None:
-            actuel = (
-                self.profil.pays_id and self.profil.pays.code,
-                self.profil.ville_id, self.profil.quartier_id,
+            actuel = lieu_de_profil(self.profil) or lieu_de_publication(
+                self.profil.utilisateur.demandes.first()
             )
         else:
             actuel = None

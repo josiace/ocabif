@@ -11,7 +11,7 @@ from PIL import Image
 from annonces.models import Annonce, Categorie
 from comptes.models import Signalement
 from comptes.moderation import lever_suspension, suspendre_compte
-from comptes.testutils import creer_annonce, creer_demande, creer_membre, donnees_lieu, image_test
+from comptes.testutils import bamako, creer_annonce, creer_demande, creer_membre, donnees_lieu, image_test
 from messagerie.models import Conversation, Message
 
 from .models import Demande, Proposition, demandes_pour_annonce
@@ -313,3 +313,21 @@ class PartageTests(TestCase):
         r = self.client.get(reverse("annonces:liste") + "?q=zzzintrouvable")
         self.assertContains(r, "Publier une recherche")
         self.assertContains(r, "titre=zzzintrouvable")
+
+
+class PrefillLieuTests(TestCase):
+    """Le formulaire « Je cherche » reprend le lieu du membre sans le ressaisir."""
+
+    def test_secours_derniere_demande_si_profil_sans_ville(self):
+        u = creer_membre()
+        u.profil.pays = None
+        u.profil.ville = None
+        u.profil.quartier = None
+        u.profil.save()
+        ville, quartier = bamako()
+        creer_demande(u, "Blouse blanche", ville=ville, quartier=quartier)
+        self.client.force_login(u)
+        form = self.client.get(reverse("demandes:creer")).context["form"]
+        self.assertEqual(form["pays"].value(), "ML")
+        self.assertEqual(form["ville"].value(), str(ville.pk))
+        self.assertEqual(form["quartier"].value(), str(quartier.pk))
