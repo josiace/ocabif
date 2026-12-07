@@ -8,7 +8,9 @@ from django.db import transaction
 from annonces.images import preparer_image
 
 from .backends import est_bloque
-from .models import Filiere, Pays, Profil, Signalement, Ville
+from .lieux import capitaliser
+from .lieux_forms import ChampsLieuMixin
+from .models import Filiere, Pays, Profil, Signalement
 from .phone import normaliser_telephone
 
 User = get_user_model()
@@ -16,13 +18,11 @@ CLASSE = {"class": "champ"}
 AUTRE = "autre"
 
 
-def capitaliser(valeur):
-    """« bamako » → « Bamako » (première lettre seulement, le reste inchangé)."""
-    texte = " ".join((valeur or "").split())
-    return texte[:1].upper() + texte[1:] if texte else texte
-
-
-class InscriptionForm(forms.Form):
+class InscriptionForm(ChampsLieuMixin):
+    type_compte = forms.ChoiceField(
+        label="Je suis", choices=Profil.TYPES_COMPTE, widget=forms.RadioSelect(attrs={"data-bascule-type": "1"}),
+        error_messages={"required": "Choisissez : étudiant ou particulier."},
+    )
     first_name = forms.CharField(label="Prénom", max_length=60, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "given-name"}))
     last_name = forms.CharField(label="Nom", max_length=60, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "family-name"}))
     email = forms.EmailField(label="E-mail", widget=forms.EmailInput(attrs={**CLASSE, "autocomplete": "email"}))
@@ -30,15 +30,9 @@ class InscriptionForm(forms.Form):
         label="Téléphone (WhatsApp ou mobile)",
         widget=forms.TextInput(attrs={**CLASSE, "inputmode": "tel", "placeholder": "70 12 34 56 ou +33 6 12 34 56 78", "autocomplete": "tel"}),
     )
-    pays = forms.ChoiceField(label="Pays de vos études", choices=[("", "Choisir…")], widget=forms.Select(attrs=CLASSE))
-    ville = forms.ChoiceField(
-        label="Ville", choices=[("", "Choisir…")], widget=forms.Select(attrs=CLASSE),
-        help_text="Ville absente de la liste ? Choisissez « Autre » : elle sera proposée aux étudiants suivants.",
-    )
-    ville_autre = forms.CharField(label="Votre ville", max_length=60, required=False, widget=forms.TextInput(attrs={**CLASSE, "autocomplete": "address-level2"}))
     filiere = forms.ChoiceField(
-        label="Filière / établissement", choices=[("", "Choisir…")], widget=forms.Select(attrs=CLASSE),
-        help_text="Filière absente de la liste ? Choisissez « Autre » : elle sera proposée aux étudiants suivants.",
+        label="Filière / établissement", choices=[("", "Choisir…")], required=False, widget=forms.Select(attrs=CLASSE),
+        help_text="Pour les étudiants. Filière absente de la liste ? Choisissez « Autre » : elle sera proposée aux membres suivants après validation.",
     )
     filiere_autre = forms.CharField(label="Votre filière", max_length=80, required=False, widget=forms.TextInput(attrs={**CLASSE}))
     password1 = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={**CLASSE, "autocomplete": "new-password"}))
@@ -47,13 +41,11 @@ class InscriptionForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["pays"].choices = [("", "Choisir…")] + [(p.code, p.nom) for p in Pays.objects.all()]
-        groupes = [
-            (p.nom, [(str(v.pk), v.nom) for v in p.villes.all()])
-            for p in Pays.objects.prefetch_related("villes")
-        ]
-        self.fields["ville"].choices = [("", "Choisir…")] + [g for g in groupes if g[1]] + [(AUTRE, "Autre (ajouter…)")]
-        self.fields["filiere"].choices = [("", "Choisir…")] + [(str(f.pk), f.nom) for f in Filiere.objects.all()] + [(AUTRE, "Autre (ajouter…)")]
+        self._construire_listes(None)
+        # Filières validées uniquement : les ajouts « Autre » attendent la validation de l'équipe.
+        self.fields["filiere"].choices = [("", "Choisir…")] + [
+            (str(f.pk), f.nom) for f in Filiere.objects.filter(validee=True)
+        ] + [(AUTRE, "Autre (ajouter…)")]
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -68,7 +60,7 @@ class InscriptionForm(forms.Form):
         return numero
 
     def clean(self):
-        data = super().clean()
+        data = super().clean()  # pays / ville / quartier résolus et contrôlés par ChampsLieuMixin
         p1, p2 = data.get("password1"), data.get("password2")
         if p1 and p2 and p1 != p2:
             self.add_error("password2", "Les mots de passe ne correspondent pas.")
@@ -77,8 +69,17 @@ class InscriptionForm(forms.Form):
                 validate_password(p1, User(username=data.get("email", ""), email=data.get("email", ""), first_name=data.get("first_name", ""), last_name=data.get("last_name", "")))
             except ValidationError as erreur:
                 self.add_error("password1", erreur)
-        self._resoudre_choix(data, "pays", "ville", "ville_autre", "ville_resolue", "Indiquez le nom de votre ville.", "Choisissez votre ville.")
-        self._resoudre_choix(data, None, "filiere", "filiere_autre", "filiere_resolue", "Indiquez votre filière.", "Choisissez votre filière.")
+        if data.get("type_compte") == Profil.PARTICULIER:
+            # Filière facultative pour les particuliers : une valeur saisie est conservée, une valeur vide aussi.
+            valeur, saisie = data.get("filiere") or "", (data.get("filiere_autre") or "").strip()
+            if valeur == AUTRE and saisie:
+                data["filiere_resolue"] = ("nouvelle", capitaliser(saisie))
+            elif valeur and valeur != AUTRE:
+                data["filiere_resolue"] = ("existante", valeur)
+            else:
+                data["filiere_resolue"] = None
+        else:
+            self._resoudre_choix(data, None, "filiere", "filiere_autre", "filiere_resolue", "Indiquez votre filière.", "Choisissez votre filière.")
         return data
 
     def _resoudre_choix(self, data, champ_pays, champ_liste, champ_autre, cle_resolue, erreur_autre, erreur_vide):
@@ -105,19 +106,45 @@ class InscriptionForm(forms.Form):
         )
         profil = utilisateur.profil  # créé par le signal post_save
         profil.telephone = d["telephone"]
-        profil.pays = Pays.objects.get(code=d["pays"])
-        genre, valeur = d["ville_resolue"]
-        if genre == "nouvelle":
-            profil.ville, _ = Ville.objects.get_or_create(pays=profil.pays, nom=valeur)
-        else:
-            profil.ville = Ville.objects.get(pk=valeur)
-        genre, valeur = d["filiere_resolue"]
-        if genre == "nouvelle":
-            profil.filiere, _ = Filiere.objects.get_or_create(nom=valeur)
-        else:
-            profil.filiere = Filiere.objects.get(pk=valeur)
-        profil.save(update_fields=["telephone", "pays", "ville", "filiere"])
+        profil.type_compte = d["type_compte"]
+        profil.pays = d["pays_obj"]
+        profil.ville = d["ville_obj"]
+        profil.quartier = d.get("quartier_obj")
+        if d.get("filiere_resolue"):
+            genre, valeur = d["filiere_resolue"]
+            if genre == "nouvelle":
+                profil.filiere, _ = Filiere.objects.get_or_create(nom=valeur)
+            else:
+                profil.filiere = Filiere.objects.get(pk=valeur)
+        profil.save(update_fields=["telephone", "type_compte", "pays", "ville", "quartier", "filiere"])
         return utilisateur
+
+
+class LieuVisiteurForm(ChampsLieuMixin):
+    """Sélecteur pays/ville/quartier du visiteur non connecté (mémorisé dans un cookie).
+
+    Un visiteur sans compte ne crée pas de ville ni de quartier : seules les valeurs
+    validées sont proposées, et le pays seul suffit (portée « Mon pays »).
+    """
+
+    quartier_facultatif_toujours = True
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for champ in ("ville", "quartier"):
+            self.fields[champ].choices = [c for c in self.fields[champ].choices if c[0] != AUTRE]
+            self.fields[champ].help_text = ""
+        self.fields["pays"].label = "Votre pays"
+        self.fields["ville"].label = "Votre ville (facultatif)"
+        self.fields["quartier"].label = "Votre quartier (facultatif)"
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("ville"):
+            self._errors.pop("ville", None)  # pays seul : le visiteur verra « son pays »
+            data["ville_obj"], data["quartier_obj"] = None, None
+            data["pays_obj"] = Pays.objects.filter(code=data.get("pays") or "").first()
+        return data
 
 
 class ConnexionForm(AuthenticationForm):
@@ -157,7 +184,13 @@ class TelephoneForm(forms.Form):
 
 
 class CarteForm(forms.Form):
-    carte = forms.ImageField(label="Photo de votre carte d'étudiant (recto)")
+    carte = forms.ImageField()
+
+    def __init__(self, *args, etudiant=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["carte"].label = (
+            "Photo de votre carte d'étudiant (recto)" if etudiant else "Photo de votre pièce d'identité (recto)"
+        )
 
     def clean_carte(self):
         # Ré-encodage JPEG : supprime les métadonnées et garantit un vrai fichier image.

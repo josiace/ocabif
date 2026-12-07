@@ -1,0 +1,6 @@
+<nav class="filtre-portee" aria-label="Portée géographique">
+  {% for p in prox.urls_portees %}
+  <a class="puce {% if p.actif %}actif{% endif %}" {% if p.actif %}aria-current="page"{% endif %} href="{{ p.url }}">{{ p.label }}</a>
+  {% endfor %}
+  {% if not prox.lieu_connu %}<a class="puce puce-choisir" href="{% url 'comptes:choisir_lieu' %}?next={{ request.get_full_path|urlencode }}">Choisir ma ville</a>{% endif %}
+</nav>

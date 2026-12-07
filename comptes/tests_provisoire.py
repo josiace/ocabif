@@ -15,7 +15,7 @@ from demandes.models import Demande
 from demandes.sitemaps import DemandesSitemap
 from messagerie.models import Conversation, Message
 
-from .testutils import creer_annonce, creer_membre, donnees_inscription, image_test
+from .testutils import creer_annonce, creer_membre, donnees_inscription, donnees_lieu, image_test
 
 MOT_DE_PASSE = "motdepasse-solide-42"
 
@@ -237,25 +237,25 @@ class RegleC3ModificationAnnonceEnLigneTests(TestCase):
         self.client.post(reverse("annonces:publier", args=[annonce.pk]))
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
-        u.profil.refresh_from_db(fields=["publications_sans_carte"])
-        self.assertEqual(u.profil.publications_sans_carte, 1)
+        u.profil.refresh_from_db()
+        self.assertEqual(u.profil.annonces_actives, 1)
         cat = annonce.categorie
         # Modification + republication : pas de comptage supplémentaire, pas de blocage, pas de brouillon.
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
             "titre": "Sac à dos renforcé", "categorie": cat.pk, "description": "Description détaillée de l'objet.", "prix": 9000,
-            "etat": "bon", "ville": "Bamako", "action": "publier",
+            "etat": "bon", **donnees_lieu(), "action": "publier",
         })
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
         self.assertEqual(annonce.titre, "Sac à dos renforcé")
-        u.profil.refresh_from_db(fields=["publications_sans_carte"])
-        self.assertEqual(u.profil.publications_sans_carte, 1)
+        u.profil.refresh_from_db()
+        self.assertEqual(u.profil.annonces_actives, 1)
         # Le quota bloquant ne s'applique pas à la modification d'une annonce déjà en ligne.
-        Profil.objects.filter(pk=u.profil.pk).update(publications_sans_carte=settings.PUB_SANS_CARTE_MAX)
+        Profil.objects.filter(pk=u.profil.pk).update(statut_verification=Profil.INCOMPLET)
         u.profil.refresh_from_db()
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
             "titre": "Sac à dos ultime", "categorie": cat.pk, "description": "Description détaillée de l'objet.", "prix": 9000,
-            "etat": "bon", "ville": "Bamako", "action": "publier",
+            "etat": "bon", **donnees_lieu(), "action": "publier",
         })
         annonce.refresh_from_db()
         self.assertEqual(annonce.statut, Annonce.PUBLIEE)
@@ -450,7 +450,7 @@ class Point3PhotosAnnonceEnLigneTests(TestCase):
         cat = annonce.categorie
         r = self.client.post(reverse("annonces:modifier", args=[annonce.pk]), {
             "titre": "Casque de moto intégral", "categorie": cat.pk, "description": "Description détaillée de l'objet.",
-            "prix": 9000, "etat": "bon", "ville": "Bamako", "action": "publier", "supprimer_photos": [p1.pk],
+            "prix": 9000, "etat": "bon", **donnees_lieu(), "action": "publier", "supprimer_photos": [p1.pk],
         })
         self.assertEqual(r.status_code, 200)
         self.assertIn("__all__", r.context["form"].errors)

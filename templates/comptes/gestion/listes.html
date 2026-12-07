@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="ariane"><a href="{% url 'comptes:gestion' %}">Gestion</a> › Listes</p>
+<h1>Listes à valider</h1>
+<p class="discret">Villes, quartiers et filières ajoutés par les membres via « Autre ». Validés ici, ils deviennent proposés à tous. Tant qu'ils ne sont pas validés, seul le membre qui les a choisis les utilise.</p>
+
+<h2>Villes ({{ villes|length }})</h2>
+{% for ville in villes %}
+<article class="dossier">
+  <div class="dossier-infos">
+    <p><strong>{{ ville.nom }}</strong> — {{ ville.pays.nom }}</p>
+    <form method="post" action="{% url 'comptes:valider_lieu' 'ville' ville.pk %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Valider</button></form>
+  </div>
+</article>
+{% empty %}<div class="vide"><p>Aucune ville en attente 🎉</p></div>{% endfor %}
+
+<h2>Quartiers ({{ quartiers|length }})</h2>
+{% for quartier in quartiers %}
+<article class="dossier">
+  <div class="dossier-infos">
+    <p><strong>{{ quartier.nom }}</strong> — {{ quartier.ville.nom }} ({{ quartier.ville.pays.nom }})</p>
+    <form method="post" action="{% url 'comptes:valider_lieu' 'quartier' quartier.pk %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Valider</button></form>
+  </div>
+</article>
+{% empty %}<div class="vide"><p>Aucun quartier en attente 🎉</p></div>{% endfor %}
+
+<h2>Filières / établissements ({{ filieres|length }})</h2>
+{% for filiere in filieres %}
+<article class="dossier">
+  <div class="dossier-infos">
+    <p><strong>{{ filiere.nom }}</strong></p>
+    <form method="post" action="{% url 'comptes:valider_lieu' 'filiere' filiere.pk %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Valider</button></form>
+  </div>
+</article>
+{% empty %}<div class="vide"><p>Aucune filière en attente 🎉</p></div>{% endfor %}
+{% endblock %}

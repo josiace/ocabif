@@ -268,21 +268,22 @@ class InscriptionMondeTests(TestCase):
         self.assertEqual(profil.lieu_affiche, "Bamako, Mali")
         self.assertTrue(profil.filiere_affichee)
 
-    def test_ville_autre_est_creee_et_reutilisable(self):
+    def test_ville_autre_attend_la_validation_avant_detre_partagee(self):
         from .testutils import donnees_inscription
 
         r = self.client.post(reverse("comptes:inscription"), donnees_inscription(
-            ville="autre", ville_autre=" bobo-dioulasso ",
+            ville="autre", ville_autre=" bobo-dioulasso ", quartier="",
         ))
         self.assertRedirects(r, reverse("comptes:verification"))
         ville = Ville.objects.get(nom="Bobo-dioulasso")
         self.assertEqual(ville.pays.code, "ML")
+        self.assertFalse(ville.validee)  # invisible des autres membres jusqu'à validation
 
         self.client.logout()
-        reponse = self.client.get(reverse("comptes:inscription"))
-        self.assertContains(reponse, "Bobo-dioulasso")  # proposée à l'étudiant suivant
+        self.assertNotContains(self.client.get(reverse("comptes:inscription")), "Bobo-dioulasso")
 
-        second = donnees_inscription(email="moussa@example.com", telephone="76 44 55 66")
+        Ville.objects.filter(pk=ville.pk).update(validee=True)  # validation par l'équipe
+        second = donnees_inscription(email="moussa@example.com", telephone="76 44 55 66", quartier="")
         second["ville"] = str(ville.pk)
         r2 = self.client.post(reverse("comptes:inscription"), second)
         self.assertRedirects(r2, reverse("comptes:verification"))
@@ -296,9 +297,9 @@ class InscriptionMondeTests(TestCase):
         self.assertContains(r, "Indiquez le nom de votre ville")
         r = self.client.post(reverse("comptes:inscription"), donnees_inscription(pays="", ville="autre", ville_autre="Test"))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Choisissez d&#x27;abord votre pays")
+        self.assertContains(r, "Choisissez votre pays.")
 
-    def test_filiere_autre_est_creee_et_reutilisable(self):
+    def test_filiere_autre_attend_la_validation_avant_detre_partagee(self):
         from .testutils import donnees_inscription
 
         r = self.client.post(reverse("comptes:inscription"), donnees_inscription(
@@ -306,10 +307,14 @@ class InscriptionMondeTests(TestCase):
         ))
         self.assertRedirects(r, reverse("comptes:verification"))
         filiere = Filiere.objects.get(nom="Astronomie")
+        self.assertFalse(filiere.validee)  # invisible des autres membres jusqu'à validation
         self.assertEqual(Profil.objects.get(utilisateur__email="fatou@example.com").filiere, filiere)
+
         self.client.logout()
-        reponse = self.client.get(reverse("comptes:inscription"))
-        self.assertContains(reponse, "Astronomie")
+        self.assertNotContains(self.client.get(reverse("comptes:inscription")), "Astronomie")
+
+        Filiere.objects.filter(pk=filiere.pk).update(validee=True)  # validation par l'équipe
+        self.assertContains(self.client.get(reverse("comptes:inscription")), "Astronomie")
 
     def test_ville_obligatoire(self):
         from .testutils import donnees_inscription

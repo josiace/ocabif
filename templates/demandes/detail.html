@@ -27,7 +27,7 @@
     <span class="avatar avatar-grand" aria-hidden="true">{{ demande.auteur.first_name|initiale }}</span>
     <div class="vendeur-infos">
       <p class="vendeur-nom">{{ demande.auteur.profil.nom_public }}
-        {% if demande.auteur.profil.est_verifie %}<span class="verifie">{% icone "badge-check" %} Étudiant vérifié</span>{% endif %}</p>
+        {% if demande.auteur.profil.est_verifie %}<span class="verifie">{% icone "badge-check" %} {{ demande.auteur.profil.badge_verification }}</span>{% endif %}</p>
       <p class="discret">{{ demande.auteur.profil.get_faculte_display }}</p>
       <p>{% if nb_avis %}{{ moyenne|etoiles }} <strong>{{ moyenne|note_fr }}</strong> <span class="discret">({{ nb_avis }} avis)</span>{% else %}<span class="badge">Nouveau membre</span>{% endif %}
          <a href="{% url 'comptes:profil_public' demande.auteur_id %}">Voir le profil</a></p>
@@ -45,7 +45,7 @@
 {% elif demande.est_active %}
   {% if not user.is_authenticated %}
     <div class="contact" id="contact">
-      <p><strong>Vous avez cet objet ?</strong><br>Connectez-vous avec votre compte étudiant vérifié pour le proposer.</p>
+      <p><strong>Vous avez cet objet ?</strong><br>Connectez-vous avec votre compte vérifié pour le proposer.</p>
       <div class="actions"><a class="btn btn-accent" href="{% url 'comptes:connexion' %}?next={{ request.path|urlencode }}">Se connecter</a>
       <a class="btn btn-secondaire" href="{% url 'comptes:inscription' %}">Créer un compte</a></div>
     </div>

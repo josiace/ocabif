@@ -32,5 +32,5 @@ urlpatterns = [
 
     path("conditions/", page("pages/conditions.html", "Conditions d'utilisation"), name="conditions"),
     path("confidentialite/", page("pages/confidentialite.html", "Politique de confidentialité"), name="confidentialite"),
-    path("securite/", page("pages/securite.html", "Conseils de sécurité", "Comment acheter et vendre d'occasion en toute sécurité entre étudiants."), name="securite"),
+    path("securite/", page("pages/securite.html", "Conseils de sécurité", "Comment acheter et vendre d'occasion en toute sécurité, près de chez vous."), name="securite"),
 ]
