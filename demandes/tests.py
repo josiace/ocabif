@@ -43,9 +43,8 @@ class ModeleTests(TestCase):
 
 
 class PublicationTests(TestCase):
-    donnees = {"titre": "Blouse blanche taille M", "description": "Propre, manches longues.", "budget_max": "5000", **donnees_lieu()}
-
     def setUp(self):
+        self.donnees = {"titre": "Blouse blanche taille M", "description": "Propre, manches longues.", "budget_max": "5000", **donnees_lieu()}
         self.cat = Categorie.objects.create(nom="Vêtements", slug="vetements")
         self.u = creer_membre()
         self.client.force_login(self.u)
@@ -115,6 +114,7 @@ class PagesPubliquesTests(TestCase):
         r = self.client.get(reverse("demandes:liste"))
         self.assertContains(r, escape(self.d.titre))
         self.assertContains(r, 'content="index,follow"')
+        self.assertContains(r, '"@type": "ItemList"')
         r = self.client.get(self.d.get_absolute_url())
         self.assertContains(r, "Je cherche : ")
         self.assertContains(r, f"/je-cherche/{self.d.pk}/apercu.jpg")  # og:image

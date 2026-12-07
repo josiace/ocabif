@@ -59,6 +59,8 @@ Tests : `python manage.py test` (125 tests, ~4 s).
 - Annonces vendues : restent en ligne avec bandeau « Vendu » (`SoldOut`), absentes du sitemap.
 - Messagerie, compte, gestion, profils : `X-Robots-Tag: noindex` + `Disallow` dans `robots.txt`.
 - `/sitemap.xml` (pages, catégories, annonces en ligne), polices système, images WebP + `lazy`.
+- Flux Atom `/annonces/flux.xml` (20 dernières annonces), déclaré dans le `<head>` (`rel="alternate"`).
+- JSON-LD `ItemList` sur les pages de liste et de catégorie, `Organization` + `WebSite` sur l'accueil.
 
 ## Variables d'environnement (production)
 

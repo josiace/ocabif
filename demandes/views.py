@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from annonces.apercu import apercu_texte
 from annonces.models import Annonce, Categorie
-from annonces.views import _fil_ariane, _jsonld, _url_absolue
+from annonces.views import _fil_ariane, _jsonld, _liste_jsonld, _url_absolue
 from comptes.decorators import membre_actif_requis, telephone_requis
 from comptes.proximite import (
     SEUIL_ELARGIR,
@@ -58,6 +58,10 @@ def liste(request):
             if partout:
                 elargies = [{"titre": "Aucune recherche près de chez vous — ailleurs", "annonces": partout}]
     chemin = "/je-cherche/"
+    objets_page = list(page.object_list[:20])
+    jsonld_page = [_fil_ariane(("Accueil", "/"), ("Je cherche", chemin))]
+    if liste := _liste_jsonld(objets_page):
+        jsonld_page.append(liste)
     return render(request, "demandes/liste.html", {
         "page": page, "total": page.paginator.count, "categorie": categorie, "filtres_actifs": filtres_actifs,
         "prox": prox, "elargies": elargies,
@@ -66,7 +70,7 @@ def liste(request):
         "meta_title": "Je cherche : demandes d'objets près de chez vous | Ocabif",
         "meta_description": "Livres, matériel, téléphones… les membres publient ce qu'ils cherchent près de chez eux. Vous l'avez ? Proposez votre objet en deux clics.",
         "canonical": _url_absolue(chemin) + (f"?page={page.number}" if page.number > 1 and not filtres_actifs else ""),
-        "jsonld": _jsonld(_fil_ariane(("Accueil", "/"), ("Je cherche", chemin))),
+        "jsonld": _jsonld(*jsonld_page),
     })
 
 

@@ -61,6 +61,20 @@ def _fil_ariane(*elements):
     }
 
 
+def _liste_jsonld(objets):
+    """JSON-LD ItemList : relie la page de liste aux fiches pour les moteurs."""
+    if not objets:
+        return None
+    return {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": o.titre, "url": _url_absolue(o.get_absolute_url())}
+            for i, o in enumerate(objets)
+        ],
+    }
+
+
 # ---------- pages publiques ----------
 
 def accueil(request):
@@ -70,14 +84,21 @@ def accueil(request):
     sections = sections_accueil(base, prox) if prox["lieu_connu"] else []
     if not sections:
         sections = [{"titre": "Vient d'arriver", "annonces": list(base.order_by("-date_publication")[:12])}]
-    jsonld = _jsonld({
-        "@context": "https://schema.org", "@type": "WebSite", "name": settings.SITE_NAME, "url": settings.SITE_URL + "/",
-        "potentialAction": {
-            "@type": "SearchAction",
-            "target": {"@type": "EntryPoint", "urlTemplate": settings.SITE_URL + "/annonces/?q={recherche}"},
-            "query-input": "required name=recherche",
+    jsonld = _jsonld(
+        {
+            "@context": "https://schema.org", "@type": "WebSite", "name": settings.SITE_NAME, "url": settings.SITE_URL + "/",
+            "potentialAction": {
+                "@type": "SearchAction",
+                "target": {"@type": "EntryPoint", "urlTemplate": settings.SITE_URL + "/annonces/?q={recherche}"},
+                "query-input": "required name=recherche",
+            },
         },
-    })
+        {
+            "@context": "https://schema.org", "@type": "Organization",
+            "name": settings.SITE_NAME, "url": settings.SITE_URL + "/",
+            "logo": settings.SITE_URL + "/static/icons/icon-512.png",
+        },
+    )
     return render(request, "annonces/accueil.html", {
         "sections": sections, "annonces": sections[0]["annonces"], "prox": prox, "categories": categories, "jsonld": jsonld,
         "demandes": Demande.objects.visibles().complet()[:6],
@@ -146,13 +167,18 @@ def _liste(request, categorie=None):
         titre_seo = f"« {request.GET['q'][:40]} » — recherche d'annonces | Ocabif"
     canonical = _url_absolue(chemin) + (f"?page={page.number}" if page.number > 1 and not filtres_actifs else "")
 
+    objets_page = list(page.object_list[:20])
+    jsonld_page = [ariane]
+    if liste := _liste_jsonld(objets_page):
+        jsonld_page.append(liste)
+
     return render(request, "annonces/liste.html", {
         "page": page, "form": form, "categorie": categorie, "prox": prox, "elargies": elargies,
         "categories": Categorie.objects.filter(parent__isnull=True).prefetch_related("enfants"),
         "total": page.paginator.count,
         "robots": "noindex,follow" if filtres_actifs else "index,follow",
         "meta_title": titre_seo, "meta_description": description, "canonical": canonical,
-        "jsonld": _jsonld(ariane),
+        "jsonld": _jsonld(*jsonld_page),
     })
 
 

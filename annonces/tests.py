@@ -78,6 +78,27 @@ class SeoTests(TestCase):
         self.assertContains(r, "Sitemap:")
         self.assertContains(r, "Disallow: /messages/")
 
+    def test_flux_atom_des_annonces_publiees(self):
+        r = self.client.get("/annonces/flux.xml")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Atlas d'anatomie Netter")
+        creer_annonce(self.vendeur, "Brouillon invisible", statut=Annonce.BROUILLON)
+        corps = self.client.get("/annonces/flux.xml").content.decode()
+        self.assertNotIn("Brouillon invisible", corps)
+
+    def test_le_flux_est_declare_dans_le_head(self):
+        self.assertContains(self.client.get("/annonces/"), 'type="application/atom+xml"')
+
+    def test_liste_a_un_jsonld_itemlist(self):
+        r = self.client.get("/annonces/")
+        self.assertContains(r, '"@type": "ItemList"')
+        self.assertContains(r, '"@type": "ListItem"')
+
+    def test_accueil_declare_le_site_et_l_organisation(self):
+        r = self.client.get("/")
+        self.assertContains(r, '"@type": "WebSite"')
+        self.assertContains(r, '"@type": "Organization"')
+
     def test_pages_privees_noindex_par_en_tete(self):
         self.client.force_login(self.vendeur)
         for url in ("/messages/", "/compte/", "/mes-annonces/"):
