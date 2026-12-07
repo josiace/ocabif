@@ -12,6 +12,7 @@
   <link rel="icon" href="{% static 'icons/favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'icons/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
+  <link rel="alternate" type="application/atom+xml" title="{{ SITE_NAME }} — nouvelles annonces" href="{% url 'annonces:flux' %}">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="{{ SITE_NAME }}">
@@ -87,6 +88,7 @@
       {% cartes_pub "bas_de_page" 3 %}
       <nav class="pied-liens" aria-label="Informations">
         <a href="{% url 'annonces:securite' %}">Conseils de sécurité</a>
+        <a href="{% url 'annonces:a_propos' %}">À propos</a>
         <a href="{% url 'annonces:conditions' %}">Conditions d'utilisation</a>
         <a href="{% url 'annonces:confidentialite' %}">Confidentialité</a>
         <a href="mailto:{{ CONTACT_EMAIL }}">Contact</a>

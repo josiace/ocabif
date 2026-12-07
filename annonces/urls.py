@@ -2,6 +2,7 @@ from django.urls import path, re_path
 from django.views.generic import TemplateView
 
 from . import views
+from .feeds import FluxAnnonces
 
 app_name = "annonces"
 
@@ -15,6 +16,7 @@ def page(template, titre, description=""):
 urlpatterns = [
     path("", views.accueil, name="accueil"),
     path("annonces/", views.liste, name="liste"),
+    path("annonces/flux.xml", FluxAnnonces(), name="flux"),
     path("annonces/nouvelle/", views.creer, name="creer"),
     path("annonces/<int:pk>/modifier/", views.modifier, name="modifier"),
     path("annonces/<int:pk>/publiee/", views.publiee, name="publiee"),
@@ -31,6 +33,7 @@ urlpatterns = [
     re_path(r"^annonces/(?P<slug>[-\w]+)-(?P<pk>\d+)/$", views.detail, name="detail"),
 
     path("conditions/", page("pages/conditions.html", "Conditions d'utilisation"), name="conditions"),
+    path("a-propos/", page("pages/a-propos.html", "À propos d'Ocabif", "Ocabif : petites annonces d'occasion entre membres vérifiés, au Mali et ailleurs. Inscription gratuite, téléphone et identité confirmés, avis après chaque vente."), name="a_propos"),
     path("confidentialite/", page("pages/confidentialite.html", "Politique de confidentialité"), name="confidentialite"),
     path("securite/", page("pages/securite.html", "Conseils de sécurité", "Comment acheter et vendre d'occasion en toute sécurité, près de chez vous."), name="securite"),
 ]

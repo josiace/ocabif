@@ -1,4 +1,8 @@
 User-agent: *
+# Les crawlers d'IA (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot,
+# Applebot-Extended, meta-externalagent, Bytespider...) suivent ce groupe « * » :
+# pages publiques autorisées, espaces privés interdits.
+# Description du site pour les assistants IA : {{ SITE_URL }}/llms.txt
 Allow: /
 Disallow: /admin/
 Disallow: /gestion/
