@@ -5,6 +5,31 @@ from django.urls import reverse
 from .testutils import creer_membre
 
 
+class IdentifiantConnexionTests(TestCase):
+    """La connexion accepte l'e-mail ou le nom d'utilisateur, même quand les deux diffèrent."""
+
+    def setUp(self):
+        cache.clear()
+        self.url = reverse("comptes:connexion")
+        self.membre = creer_membre(email="Aminata.Diarra@example.com")
+        self.membre.username = "aminata"
+        self.membre.save()
+
+    def test_connexion_par_email(self):
+        reponse = self.client.post(self.url, {"username": "aminata.diarra@example.com", "password": "motdepasse-solide-42"})
+        self.assertEqual(reponse.status_code, 302)
+
+    def test_connexion_par_nom_utilisateur(self):
+        reponse = self.client.post(self.url, {"username": "aminata", "password": "motdepasse-solide-42"})
+        self.assertEqual(reponse.status_code, 302)
+
+    def test_mauvais_mot_de_passe_refuse(self):
+        for identifiant in ("aminata.diarra@example.com", "aminata"):
+            reponse = self.client.post(self.url, {"username": identifiant, "password": "mauvais-mot-de-passe"})
+            self.assertEqual(reponse.status_code, 200)
+            self.assertContains(reponse, "incorrect")
+
+
 class LimitationConnexionTests(TestCase):
     def setUp(self):
         cache.clear()
