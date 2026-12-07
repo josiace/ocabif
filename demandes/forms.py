@@ -48,6 +48,7 @@ class DemandeForm(ChampsLieuMixin, forms.ModelForm):
 
     def save(self, commit=True):
         objet = super().save(commit=False)
+        self.resoudre_lieux()  # ville / quartier « Autre » créés ici seulement, formulaire entièrement valide
         objet.pays = self.cleaned_data.get("pays_obj")
         objet.ville = self.cleaned_data.get("ville_obj")
         objet.quartier = self.cleaned_data.get("quartier_obj")

@@ -132,12 +132,13 @@ def _liste(request, categorie=None):
     if d.get("lieu"):
         qs = qs.filter(Q(lieu__icontains=d["lieu"]) | Q(ville_texte__icontains=d["lieu"]) | Q(ville__nom__icontains=d["lieu"]))
     prox = contexte_proximite(request)
+    filtres = qs  # filtres de recherche (mots-clés, catégorie, état, prix) sans la portée géographique
     qs = filtrer_proximite(qs, prox)
     tri = d.get("tri")
     if tri in ("prix_asc", "prix_desc"):
         qs = qs.order_by("prix" if tri == "prix_asc" else "-prix")
     else:
-        qs = tri_proximite(qs, prox)  # tri en base : quartier, ville, pays, puis le reste
+        qs = tri_proximite(qs, prox)  # tri en base : mon quartier, le reste de ma ville, mon pays
 
     page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
     filtres_actifs = any(d.get(k) for k in ("q", "prix_min", "prix_max", "etat", "lieu", "tri")) or (
@@ -147,9 +148,9 @@ def _liste(request, categorie=None):
     # Peu de résultats près de moi : sections élargies clairement titrées (jamais de page vide).
     elargies = []
     if prox["lieu_connu"] and page.number == 1 and page.paginator.count < SEUIL_ELARGIR:
-        elargies = sections_elargies(Annonce.objects.publiees().complet(), prox)
+        elargies = sections_elargies(filtres, prox)
         if not elargies and page.paginator.count == 0:
-            partout = list(Annonce.objects.publiees().complet().order_by("-date_publication")[:6])
+            partout = list(filtres.order_by("-date_publication")[:6])
             if partout:
                 elargies = [{"titre": "Rien près de chez vous pour l'instant — nouveautés partout", "annonces": partout}]
 

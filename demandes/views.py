@@ -46,15 +46,16 @@ def liste(request):
     for mot in (d.get("q") or "").split():
         qs = qs.filter(Q(titre__icontains=mot) | Q(description__icontains=mot))
     prox = contexte_proximite(request)
+    filtres = qs  # filtres de recherche (mots-clés, catégorie) sans la portée géographique
     qs = filtrer_proximite(qs, prox)
-    qs = tri_proximite(qs, prox, champ_date="-date_creation")  # tri en base : quartier, ville, pays
+    qs = tri_proximite(qs, prox, champ_date="-date_creation")  # tri en base : mon quartier, le reste de ma ville
     page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
     filtres_actifs = bool(d.get("q") or categorie or request.GET.get("portee"))
     elargies = []
     if prox["lieu_connu"] and page.number == 1 and page.paginator.count < SEUIL_ELARGIR:
-        elargies = sections_elargies(Demande.objects.visibles().complet(), prox, champ_date="-date_creation")
+        elargies = sections_elargies(filtres, prox, champ_date="-date_creation")
         if not elargies and page.paginator.count == 0:
-            partout = list(Demande.objects.visibles().complet().order_by("-date_creation")[:6])
+            partout = list(filtres.order_by("-date_creation")[:6])
             if partout:
                 elargies = [{"titre": "Aucune recherche près de chez vous — ailleurs", "annonces": partout}]
     chemin = "/je-cherche/"
