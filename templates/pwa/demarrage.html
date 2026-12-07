@@ -1,0 +1,91 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Démarrage — {{ SITE_NAME }}</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1b1f4a">
+  <noscript><meta http-equiv="refresh" content="8"></noscript>
+  <style>
+    @font-face { font-family: "Bricolage Grotesque"; src: url("{% static 'fonts/bricolage-grotesque-latin-wght-normal.woff2' %}") format("woff2"); font-display: swap; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center; overflow: hidden;
+      background: #1b1f4a radial-gradient(120% 90% at 50% -10%, #2b3170 0%, #1b1f4a 55%, #10132c 100%);
+      color: #fff; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center;
+    }
+    main { position: relative; padding: 2rem; }
+    .marque {
+      margin: 0; display: flex; align-items: center; justify-content: center; gap: .06em;
+      font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800;
+      font-size: clamp(2.6rem, 13vw, 4.2rem); line-height: 1; letter-spacing: -.03em;
+    }
+    .tuile {
+      display: grid; place-items: center; width: 1.3em; height: 1.3em; border-radius: .3em;
+      background: linear-gradient(145deg, #f0b93a, #e0a526 55%, #b9800f); color: #10132c;
+      box-shadow: 0 14px 38px -10px rgba(224, 165, 38, .55);
+      animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) .15s both;
+    }
+    .lettre { display: inline-block; animation: tombe .5s ease-out both; }
+    .lettre:nth-child(2) { animation-delay: .65s; }
+    .lettre:nth-child(3) { animation-delay: .85s; }
+    .lettre:nth-child(4) { animation-delay: 1.05s; }
+    .lettre:nth-child(5) { animation-delay: 1.25s; }
+    .lettre:nth-child(6) { animation-delay: 1.45s; }
+    .slogan { margin: 1rem 0 0; color: #c9cdf0; font-size: 1.05rem; animation: apparaitre .7s ease-out 1.9s both; }
+    .etoile { position: absolute; color: #e0a526; opacity: 0; animation: scintille 1.8s ease-in-out infinite; }
+    .e1 { top: -4%; left: 8%; font-size: 1.3rem; animation-delay: 2.2s; }
+    .e2 { top: 16%; right: 4%; font-size: .9rem; animation-delay: 2.5s; }
+    .e3 { bottom: 12%; left: 14%; font-size: 1rem; animation-delay: 2.8s; }
+    .e4 { bottom: -2%; right: 12%; font-size: 1.4rem; animation-delay: 3.1s; }
+    .e5 { top: 44%; left: -6%; font-size: .8rem; animation-delay: 3.4s; }
+    .barre { position: fixed; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255, 255, 255, .12); }
+    .barre i { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, #e0a526, #f0b93a); animation: glisse 1.4s ease-in-out infinite; }
+    button {
+      margin-top: 1.6rem; border: 0; border-radius: 999px; padding: .65rem 1.6rem; cursor: pointer;
+      background: linear-gradient(145deg, #f0b93a, #e0a526); color: #10132c; font: 700 1rem/1 inherit;
+      box-shadow: 0 8px 22px -8px rgba(224, 165, 38, .5);
+    }
+    @keyframes pop { 0% { transform: rotate(-6deg) scale(0); } 70% { transform: rotate(-6deg) scale(1.14); } 100% { transform: rotate(-6deg) scale(1); } }
+    @keyframes tombe { 0% { opacity: 0; transform: translateY(-.6em); } 60% { opacity: 1; } 100% { opacity: 1; transform: translateY(0); } }
+    @keyframes apparaitre { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
+    @keyframes scintille { 0%, 100% { opacity: .1; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(25deg); } }
+    @keyframes glisse { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+      .etoile { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main role="status" aria-label="{{ SITE_NAME }} démarre">
+    <p class="marque" aria-hidden="true"><span class="tuile">O</span><span class="lettre">c</span><span class="lettre">a</span><span class="lettre">b</span><span class="lettre">i</span><span class="lettre">f</span></p>
+    <p class="slogan">{{ SITE_TAGLINE }}</p>
+    <span class="etoile e1" aria-hidden="true">✦</span>
+    <span class="etoile e2" aria-hidden="true">✦</span>
+    <span class="etoile e3" aria-hidden="true">✦</span>
+    <span class="etoile e4" aria-hidden="true">✦</span>
+    <span class="etoile e5" aria-hidden="true">✦</span>
+    <p id="recharge" hidden><button type="button" onclick="location.reload()">Recharger</button></p>
+  </main>
+  <div class="barre" aria-hidden="true"><i></i></div>
+  <script>
+    "use strict";
+    var essais = 0;
+    function verifier() {
+      var controle = new AbortController();
+      var stop = setTimeout(function () { controle.abort(); }, 15000);
+      fetch(location.href, { method: "HEAD", cache: "no-store", signal: controle.signal })
+        .then(function (r) { clearTimeout(stop); if (r) location.reload(); })
+        .catch(function () { clearTimeout(stop); })
+        .finally(function () {
+          essais += 1;
+          if (essais >= 5) document.getElementById("recharge").hidden = false;
+          setTimeout(verifier, 3000);
+        });
+    }
+    verifier();
+  </script>
+</body>
+</html>

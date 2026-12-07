@@ -231,3 +231,24 @@
     location.reload();
   });
 })();
+
+// Intro de bienvenue : une seule fois par navigateur, un clic ou la touche Échap l'interrompt.
+(function () {
+  "use strict";
+  var intro = document.getElementById("intro");
+  if (!intro) return;
+  if (window.localStorage.getItem("ocabif-intro")) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  window.localStorage.setItem("ocabif-intro", "1");
+  intro.hidden = false;
+  document.body.classList.add("intro-active");
+  var fermer = function () {
+    intro.hidden = true;
+    document.body.classList.remove("intro-active");
+  };
+  intro.addEventListener("click", fermer);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") fermer();
+  });
+  setTimeout(fermer, 4000);
+})();

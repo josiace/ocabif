@@ -25,7 +25,7 @@ def version_cache():
         for nom in FICHIERS_VERSION:
             chemin = settings.BASE_DIR / "static" / nom
             h.update(chemin.read_bytes() if chemin.exists() else b"")
-        h.update(b"sw-1")  # à incrémenter si la logique du service worker change
+        h.update(b"sw-3")  # à incrémenter si la logique du service worker change
         _version = h.hexdigest()[:10]
     return _version
 
@@ -69,6 +69,7 @@ def service_worker(request):
         "VERSION": version_cache(),
         "PRECACHE": json.dumps([static(p) for p in PRECACHE]),
         "PAGE_HORS_LIGNE": reverse("pwa:hors_ligne"),
+        "PAGE_DEMARRAGE": reverse("pwa:demarrage"),
         "STATIC_URL": json.dumps(static("")),
         "MEDIA_URL": json.dumps("/" + settings.MEDIA_URL.strip("/") + "/"),
     }
@@ -80,5 +81,12 @@ def service_worker(request):
 def hors_ligne(request):
     # Précachée par le service worker : identique pour tout le monde, sans donnée personnelle.
     reponse = render(request, "pwa/hors_ligne.html", {"meta_title": "Hors ligne", "SITE_NAME": settings.SITE_NAME})
+    reponse["X-Robots-Tag"] = "noindex"
+    return reponse
+
+
+def demarrage(request):
+    # Précachée par le service worker : affichée pendant le réveil du serveur (Render gratuit).
+    reponse = render(request, "pwa/demarrage.html", {"SITE_NAME": settings.SITE_NAME, "SITE_TAGLINE": settings.SITE_TAGLINE})
     reponse["X-Robots-Tag"] = "noindex"
     return reponse
