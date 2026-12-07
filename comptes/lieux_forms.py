@@ -16,6 +16,19 @@ CLASSE = {"class": "champ"}
 AUTRE = "autre"
 
 
+def lieu_de_publication(objet):
+    """(code pays, pk ville, pk quartier) d'une annonce ou d'une recherche, ou None."""
+    if objet is None or not objet.ville_id:
+        return None
+    return (objet.pays_id and objet.pays.code, objet.ville_id, objet.quartier_id)
+
+
+def lieu_de_profil(profil):
+    if profil is None or not profil.ville_id:
+        return None
+    return (profil.pays_id and profil.pays.code, profil.ville_id, profil.quartier_id)
+
+
 class ChampsLieuMixin(forms.Form):
     """À héberger dans un formulaire qui possède `pays`, `ville`, `quartier`.
 
