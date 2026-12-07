@@ -99,6 +99,32 @@ class SeoTests(TestCase):
         self.assertContains(r, '"@type": "WebSite"')
         self.assertContains(r, '"@type": "Organization"')
 
+    def test_llms_txt_decrit_le_site_sans_pages_privees(self):
+        r = self.client.get("/llms.txt")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "text/plain; charset=utf-8")
+        corps = r.content.decode()
+        self.assertIn("# Ocabif", corps)
+        self.assertIn("/annonces/", corps)
+        self.assertIn("/je-cherche/", corps)
+        self.assertIn("/a-propos/", corps)
+        for prive in ("/admin/", "/messages/", "/compte/"):
+            self.assertNotIn(f"]({prive}", corps)
+
+    def test_robots_txt_mentionne_llms_et_autorise_les_ia(self):
+        corps = self.client.get("/robots.txt").content.decode()
+        self.assertIn("/llms.txt", corps)
+        self.assertIn("Allow: /", corps)
+
+    def test_a_propos_indexable_et_listee_au_sitemap(self):
+        r = self.client.get("/a-propos/")
+        self.assertContains(r, 'content="index,follow"')
+        self.assertContains(r, "membres vérifiés")
+        self.assertContains(self.client.get("/sitemap.xml"), "/a-propos/")
+
+    def test_lien_a_propos_dans_le_pied_de_page(self):
+        self.assertContains(self.client.get("/"), 'href="/a-propos/"')
+
     def test_pages_privees_noindex_par_en_tete(self):
         self.client.force_login(self.vendeur)
         for url in ("/messages/", "/compte/", "/mes-annonces/"):

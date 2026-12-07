@@ -38,7 +38,7 @@ class PagesSitemap(_Base):
     priority = 0.5
 
     def items(self):
-        return ["annonces:accueil", "annonces:liste", "demandes:liste", "annonces:conditions", "annonces:confidentialite", "annonces:securite"]
+        return ["annonces:accueil", "annonces:liste", "demandes:liste", "annonces:a_propos", "annonces:conditions", "annonces:confidentialite", "annonces:securite"]
 
     def location(self, item):
         return reverse(item)

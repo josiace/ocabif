@@ -38,6 +38,7 @@ urlpatterns = [
     path("avis/", include("avis.urls")),
     path("pub/", include("pub.urls")),
     path("", include("demandes.urls")),
+    path("llms.txt", annonces_views.llms_txt, name="llms"),
     path("", include("pwa.urls")),
     path("", include("comptes.urls")),
     path("", include("annonces.urls")),

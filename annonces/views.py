@@ -486,6 +486,15 @@ def robots_txt(request):
     return render(request, "robots.txt", {"SITE_URL": settings.SITE_URL}, content_type="text/plain; charset=utf-8")
 
 
+def llms_txt(request):
+    return render(
+        request, "llms.txt",
+        {"SITE_URL": settings.SITE_URL, "CONTACT_EMAIL": settings.CONTACT_EMAIL,
+         "categories": Categorie.objects.filter(parent__isnull=True).order_by("nom")},
+        content_type="text/plain; charset=utf-8",
+    )
+
+
 def erreur_404(request, exception=None):
     return render(request, "404.html", {"meta_title": "Page introuvable", "robots": "noindex"}, status=404)
 

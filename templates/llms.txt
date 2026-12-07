@@ -1,0 +1,24 @@
+# {{ SITE_NAME }}
+
+> Ocabif est une plateforme de petites annonces d'occasion entre membres vérifiés, basée au Mali et ouverte à l'international. Chaque membre confirme son numéro de téléphone et son identité avant de publier ; la messagerie interne, la confirmation des ventes et les avis réciproques sont intégrés.
+
+Ocabif permet d'acheter et de vendre des objets neufs et d'occasion — livres, matériel scolaire, téléphones, informatique, vêtements, mobilier — près de chez soi. L'inscription et la publication sont gratuites. Les vendeurs sont vérifiés (téléphone par code SMS ou WhatsApp, carte d'étudiant validée par l'équipe), chaque vente est confirmée sur la plateforme et donne lieu à un avis à l'aveugle dans les deux sens.
+
+## Pages principales
+
+- [Accueil]({{ SITE_URL }}/): annonces récentes et catégories
+- [Toutes les annonces]({{ SITE_URL }}/annonces/): catalogue complet, recherche et filtres
+- [Je cherche]({{ SITE_URL }}/je-cherche/): les objets que les membres recherchent ; les vendeurs peuvent proposer leurs annonces
+- [Conseils de sécurité]({{ SITE_URL }}/securite/): comment acheter et vendre en toute sécurité
+- [À propos d'Ocabif]({{ SITE_URL }}/a-propos/): présentation du projet
+- [Conditions d'utilisation]({{ SITE_URL }}/conditions/)
+- [Politique de confidentialité]({{ SITE_URL }}/confidentialite/)
+
+## Catégories
+
+{% for categorie in categories %}- [{{ categorie.nom }}]({{ SITE_URL }}{{ categorie.get_absolute_url }}): annonces de {{ categorie.nom|lower }} d'occasion
+{% endfor %}
+## Contact
+
+- E-mail : {{ CONTACT_EMAIL }}
+- Fluide des nouvelles annonces : {{ SITE_URL }}/annonces/flux.xml
