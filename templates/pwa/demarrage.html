@@ -1,0 +1,85 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Démarrage — {{ SITE_NAME }}</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1b1f4a">
+  <noscript><meta http-equiv="refresh" content="8"></noscript>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center; overflow: hidden;
+      background: #1b1f4a radial-gradient(120% 90% at 50% -10%, #2b3170 0%, #1b1f4a 55%, #10132c 100%);
+      color: #fff; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center;
+    }
+    main { padding: 2rem; max-width: 30rem; }
+    main > * { animation: apparaitre .7s ease-out both; }
+    main > :nth-child(2) { animation-delay: .15s; }
+    main > :nth-child(3) { animation-delay: .3s; }
+    main > :nth-child(4) { animation-delay: .45s; }
+    main > :nth-child(5) { animation-delay: .6s; }
+    .anneau { position: relative; width: 116px; height: 116px; margin: 0 auto; }
+    .anneau svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: tourner 1.5s linear infinite; }
+    .anneau circle { fill: none; stroke: #e0a526; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100 265; }
+    .logo {
+      position: absolute; inset: 15px; display: grid; place-items: center; transform: rotate(-6deg);
+      background: linear-gradient(145deg, #f0b93a, #e0a526 55%, #b9800f); border-radius: 26%;
+      color: #10132c; font: 800 2.6rem/1 "Bricolage Grotesque", system-ui, sans-serif;
+      box-shadow: 0 12px 34px -10px rgba(224, 165, 38, .5); animation: respirer 1.5s ease-in-out infinite;
+    }
+    h1 { font-size: 1.45rem; margin: 1.5rem 0 .35rem; letter-spacing: -.02em; }
+    h1 .marque { color: #f0b93a; }
+    p { margin: .25rem 0; opacity: .85; }
+    .points i { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #e0a526; animation: saute 1.1s infinite; }
+    .points i:nth-child(2) { animation-delay: .15s; }
+    .points i:nth-child(3) { animation-delay: .3s; }
+    .barre { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .14); overflow: hidden; margin-top: 1.5rem; }
+    .barre i { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, #e0a526, #f0b93a); animation: glisse 1.4s ease-in-out infinite; }
+    button {
+      margin-top: 1.6rem; border: 0; border-radius: 999px; padding: .65rem 1.6rem; cursor: pointer;
+      background: linear-gradient(145deg, #f0b93a, #e0a526); color: #10132c; font: 700 1rem/1 inherit;
+      box-shadow: 0 8px 22px -8px rgba(224, 165, 38, .5);
+    }
+    @keyframes apparaitre { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+    @keyframes tourner { to { transform: rotate(360deg); } }
+    @keyframes respirer { 0%, 100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(-6deg) scale(1.07); } }
+    @keyframes saute { 0%, 100% { translate: 0 0; opacity: .4; } 50% { translate: 0 -5px; opacity: 1; } }
+    @keyframes glisse { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="anneau" role="status" aria-label="{{ SITE_NAME }} démarre">
+      <svg viewBox="0 0 116 116" aria-hidden="true"><circle cx="58" cy="58" r="54"/></svg>
+      <span class="logo" aria-hidden="true">O</span>
+    </div>
+    <h1><span class="marque">O</span>cabif démarre…</h1>
+    <p>Quelques secondes, la page va s'afficher toute seule.</p>
+    <p class="points" aria-hidden="true"><i></i><i></i><i></i></p>
+    <div class="barre" aria-hidden="true"><i></i></div>
+    <p id="recharge" hidden><button type="button" onclick="location.reload()">Recharger</button></p>
+  </main>
+  <script>
+    "use strict";
+    var essais = 0;
+    function verifier() {
+      var controle = new AbortController();
+      var stop = setTimeout(function () { controle.abort(); }, 15000);
+      fetch(location.href, { method: "HEAD", cache: "no-store", signal: controle.signal })
+        .then(function (r) { clearTimeout(stop); if (r) location.reload(); })
+        .catch(function () { clearTimeout(stop); })
+        .finally(function () {
+          essais += 1;
+          if (essais >= 5) document.getElementById("recharge").hidden = false;
+          setTimeout(verifier, 3000);
+        });
+    }
+    verifier();
+  </script>
+</body>
+</html>

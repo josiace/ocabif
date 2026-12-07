@@ -15,6 +15,7 @@ Disallow: /mes-annonces/
 Disallow: /annonces/nouvelle/
 Disallow: /mes-demandes/
 Disallow: /hors-ligne/
+Disallow: /demarrage/
 Disallow: /*?q=
 Disallow: /*&tri=
 

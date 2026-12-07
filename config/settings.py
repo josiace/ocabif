@@ -196,7 +196,7 @@ SMS_BACKEND = os.environ.get("SMS_BACKEND", "comptes.sms.backend_console")
 
 # Pages privées : jamais indexées par les moteurs de recherche (en-tête X-Robots-Tag).
 NOINDEX_PREFIXES = (
-    "/sw.js", "/manifest.webmanifest", "/hors-ligne/",
+    "/sw.js", "/manifest.webmanifest", "/hors-ligne/", "/demarrage/",
     "/admin/", "/gestion/", "/compte/", "/messages/", "/avis/", "/pub/",
     "/connexion/", "/inscription/", "/deconnexion/", "/mot-de-passe/",
     "/signaler/", "/membres/", "/mes-annonces/", "/annonces/nouvelle/", "/mes-demandes/",

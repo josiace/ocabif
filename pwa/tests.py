@@ -42,6 +42,7 @@ class ServiceWorkerTests(TestCase):
         self.assertIn('requete.method !== "GET"', js)           # jamais de POST
         self.assertIn("X-Ocabif-Hors-Ligne", js)                 # seulement les pages signalées
         self.assertIn(reverse("pwa:hors_ligne"), js)
+        self.assertIn(reverse("pwa:demarrage"), js)
         self.assertNotIn("{{", js)                               # gabarit entièrement rendu
         self.assertNotIn("{%", js)
 
@@ -54,6 +55,12 @@ class ServiceWorkerTests(TestCase):
         r = self.client.get(reverse("pwa:hors_ligne"))
         self.assertContains(r, "Pas de connexion")
         self.assertIn("noindex", r["X-Robots-Tag"])
+
+    def test_page_demarrage(self):
+        r = self.client.get(reverse("pwa:demarrage"))
+        self.assertContains(r, "démarre")
+        self.assertIn("noindex", r["X-Robots-Tag"])
+        self.assertIsNone(r.get("X-Ocabif-Hors-Ligne"))          # jamais gardée comme page hors ligne
 
 
 class PagesGardablesTests(TestCase):

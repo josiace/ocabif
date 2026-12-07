@@ -30,7 +30,7 @@ Tests : `python manage.py test` (125 tests, ~4 s).
 | `avis` | Ventes (opérations atomiques) et avis **à l'aveugle** réciproques |
 | `pub` | Cartes de promotion croisée de vos autres projets, avec compteur de clics |
 | `demandes` | **« Je cherche »** : annonces de recherche (budget, lieu, expiration), propositions des vendeurs, aperçu de partage |
-| `pwa` | Manifeste (`/manifest.webmanifest`), service worker (`/sw.js`), page hors ligne (`/hors-ligne/`) |
+| `pwa` | Manifeste (`/manifest.webmanifest`), service worker (`/sw.js`), page hors ligne (`/hors-ligne/`), écran de démarrage (`/demarrage/`) affiché pendant le réveil du serveur |
 
 ## Règles métier (décidées pour la V1)
 

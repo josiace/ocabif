@@ -10,16 +10,18 @@ const C_PAGES = "ocabif-pages-" + VERSION;    // pages publiques déjà visitée
 const C_IMAGES = "ocabif-images-" + VERSION;  // photos d'annonces déjà vues
 const PRECACHE = {{ PRECACHE|safe }};
 const PAGE_HORS_LIGNE = "{{ PAGE_HORS_LIGNE }}";
+const PAGE_DEMARRAGE = "{{ PAGE_DEMARRAGE }}";
 const STATIC_URL = {{ STATIC_URL|safe }};
 const MEDIA_URL = {{ MEDIA_URL|safe }};
 const MAX_PAGES = 40;
 const MAX_IMAGES = 80;
 const DELAI_RESEAU = 3500; // ms : au-delà, on affiche la copie gardée (réseau lent)
+const DELAI_DEMARRAGE = 6000; // ms : sans copie gardée, au-delà on affiche l'écran de démarrage (serveur peut-être endormi)
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(C_BASE).then(function (cache) {
-      return cache.addAll(PRECACHE.concat([PAGE_HORS_LIGNE]));
+      return cache.addAll(PRECACHE.concat([PAGE_HORS_LIGNE, PAGE_DEMARRAGE]));
     })
   );
   // Pas de skipWaiting automatique : la page propose « Actualiser » (message SKIP_WAITING).
@@ -59,6 +61,8 @@ function pageGardable(reponse) {
 }
 
 // Pages : le réseau d'abord (contenu frais), la copie gardée si le réseau est lent ou absent.
+// Sans copie gardée : après DELAI_DEMARRAGE, écran de démarrage (le serveur se réveille peut-être),
+// qui retente toute seule et recharge la page dès que le serveur répond.
 function repondrePage(event) {
   const requete = event.request;
   const reseau = fetch(requete).then(function (reponse) {
@@ -70,12 +74,18 @@ function repondrePage(event) {
     }
     return reponse;
   });
+  reseau.catch(function () {}); // rejet géré plus bas si la course est encore en cours
   const gardee = caches.open(C_PAGES).then(function (c) { return c.match(requete); });
+  const demarrage = caches.open(C_BASE).then(function (c) { return c.match(PAGE_DEMARRAGE); });
   const delai = new Promise(function (resolve) { setTimeout(resolve, DELAI_RESEAU, null); });
+  const delaiDemarrage = new Promise(function (resolve) { setTimeout(resolve, DELAI_DEMARRAGE); });
 
   return gardee.then(function (copie) {
-    // Copie dispo : on laisse 3,5 s au réseau, sinon on la sert. Pas de copie : on attend le réseau.
-    const course = copie ? Promise.race([reseau, delai.then(function () { return copie; })]) : reseau;
+    // Copie dispo : on laisse 3,5 s au réseau, sinon on la sert. Sans copie : 6 s de réseau, puis l'écran de démarrage.
+    const attente = copie
+      ? delai.then(function () { return copie; })
+      : delaiDemarrage.then(function () { return demarrage; });
+    const course = Promise.race([reseau, attente]);
     return course.catch(function () {
       return copie || caches.open(C_BASE).then(function (c) { return c.match(PAGE_HORS_LIGNE); });
     });
