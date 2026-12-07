@@ -2,7 +2,7 @@ from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from comptes.lieux_forms import ChampsLieuMixin
+from comptes.lieux_forms import ChampsLieuMixin, lieu_de_profil, lieu_de_publication
 
 from .images import preparer_image
 from .models import Annonce, Categorie
@@ -28,16 +28,13 @@ class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
         # Seules les catégories « feuilles » (ou sans enfants) sont proposées.
         self.fields["categorie"].queryset = Categorie.objects.select_related("parent").order_by("parent__ordre", "ordre", "nom")
         self.fields["categorie"].empty_label = "Choisir une catégorie"
-        # Préremplissage depuis l'annonce en cours, sinon depuis le profil du membre.
-        if self.instance.pk and self.instance.ville_id:
-            actuel = (
-                self.instance.pays_id and self.instance.pays.code,
-                self.instance.ville_id, self.instance.quartier_id,
-            )
+        # Préremplissage depuis l'annonce en cours, sinon le profil du membre,
+        # sinon sa dernière publication (comptes anciens sans ville au profil).
+        if self.instance.pk:
+            actuel = lieu_de_publication(self.instance)
         elif self.profil is not None:
-            actuel = (
-                self.profil.pays_id and self.profil.pays.code,
-                self.profil.ville_id, self.profil.quartier_id,
+            actuel = lieu_de_profil(self.profil) or lieu_de_publication(
+                self.profil.utilisateur.annonces.first()
             )
         else:
             actuel = None
