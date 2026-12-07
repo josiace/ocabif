@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{% if annonce %}Modifier l'annonce{% else %}Publier une annonce{% endif %}</h1>
+{% if not annonce %}<p class="discret">⚡ Pressé ? <a href="{% url 'annonces:express' %}">Publication express</a> : photo, titre, prix, c'est en ligne.</p>{% endif %}
 
 {% if user.profil.suspendu %}
   <p class="alerte alerte-error">Votre compte est suspendu : vous pouvez enregistrer des brouillons mais pas publier.</p>

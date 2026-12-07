@@ -1,6 +1,7 @@
 from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.utils.text import slugify
 
 from comptes.lieux_forms import ChampsLieuMixin, lieu_de_profil, lieu_de_publication
 
@@ -8,6 +9,37 @@ from .images import preparer_image
 from .models import Annonce, Categorie
 
 CLASSE = {"class": "champ"}
+
+
+def _mots(texte):
+    mots = set()
+    for m in slugify(texte).split("-"):
+        if len(m) > 3:
+            mots.add(m[:-1] if len(m) > 4 and m.endswith("s") else m)
+            if m[0] in "dl" and len(m) > 4:  # élisions : « d'anatomie » → « danatomie »
+                n = m[1:]
+                mots.add(n[:-1] if len(n) > 4 and n.endswith("s") else n)
+    return mots
+
+
+def categorie_devinee(titre):
+    """Catégorie « feuille » dont le nom ressemble le plus au titre, sinon None."""
+    cherche = _mots(titre)
+    meilleure, meilleur_score = None, 0
+    for categorie in Categorie.objects.select_related("parent").prefetch_related("enfants"):
+        if categorie.enfants.all():
+            continue
+        reference = _mots(f"{categorie.parent.nom if categorie.parent else ''} {categorie.nom}")
+        score = len(cherche & reference)
+        if score > meilleur_score:
+            meilleure, meilleur_score = categorie, score
+    return meilleure
+
+
+def description_auto(categorie, etat):
+    """Description correcte par défaut, pour ne pas bloquer la publication."""
+    etat_txt = dict(Annonce.ETATS).get(etat) or "Bon état"
+    return f"{etat_txt} — {categorie.nom.lower()} à récupérer près de chez vous. Écrivez-moi pour plus de détails."
 
 
 class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
@@ -22,9 +54,15 @@ class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
             "etat": forms.Select(attrs=CLASSE),
         }
 
-    def __init__(self, *args, profil=None, **kwargs):
+    def __init__(self, *args, profil=None, suite=None, **kwargs):
         self.profil = profil
         super().__init__(*args, **kwargs)
+        if "description" in self.fields:
+            self.fields["description"].required = False
+            self.fields["description"].help_text = "Facultative : on en rédige une pour vous si vous la laissez vide."
+        if suite is not None and not self.instance.pk:
+            self.initial.setdefault("categorie", suite.categorie_id)
+            self.initial.setdefault("etat", suite.etat)
         # Seules les catégories « feuilles » (ou sans enfants) sont proposées.
         self.fields["categorie"].queryset = Categorie.objects.select_related("parent").order_by("parent__ordre", "ordre", "nom")
         self.fields["categorie"].empty_label = "Choisir une catégorie"
@@ -50,6 +88,8 @@ class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
         objet.pays = self.cleaned_data.get("pays_obj")
         objet.ville = self.cleaned_data.get("ville_obj")
         objet.quartier = self.cleaned_data.get("quartier_obj")
+        if not (objet.description or "").strip():
+            objet.description = description_auto(objet.categorie, objet.etat)
         if commit:
             objet.save()
         return objet
@@ -61,10 +101,33 @@ class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
         return titre
 
     def clean_description(self):
-        description = self.cleaned_data["description"].strip()
-        if len(description) < 15:
+        description = " ".join(self.cleaned_data.get("description", "").split())
+        if description and len(description) < 15:
             raise ValidationError("Décrivez l'objet en quelques mots (15 caractères minimum).")
         return description
+
+
+class ExpressForm(AnnonceForm):
+    """Publication express : photo, titre, prix — catégorie déduite du titre,
+    état et lieu préremplis, description rédigée automatiquement."""
+
+    class Meta(AnnonceForm.Meta):
+        fields = ["titre", "categorie", "prix"]
+        widgets = {k: v for k, v in AnnonceForm.Meta.widgets.items() if k in ("titre", "categorie", "prix")}
+
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["categorie"].required = False
+        self.fields["categorie"].help_text = "Déduite du titre — corrigez-la si besoin."
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("categorie"):
+            data["categorie"] = categorie_devinee(data.get("titre") or "")
+            if data["categorie"] is None:
+                self.add_error("categorie", "Choisissez la catégorie la plus proche.")
+        return data
 
 
 def valider_photos(fichiers, deja_presentes=0):

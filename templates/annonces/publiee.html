@@ -13,7 +13,7 @@
   </div>
   {% endif %}
   <p><a class="btn btn-accent" href="{{ annonce.get_absolute_url }}">Voir mon annonce</a>
-     <a class="btn btn-secondaire" href="{% url 'annonces:creer' %}">En publier une autre</a>
+     <a class="btn btn-secondaire" href="{% url 'annonces:choisir' %}?apres={{ annonce.pk }}">➕ Publier un autre objet du même type</a>
      <a class="btn btn-secondaire" href="{% url 'annonces:mes_annonces' %}">Mes annonces</a></p>
 </section>
 {% cartes_pub "apres_publication" 3 %}

@@ -251,3 +251,63 @@ class PrefillLieuTests(TestCase):
         self.assertEqual(form["pays"].value(), "ML")
         self.assertEqual(form["ville"].value(), str(ville.pk))
         self.assertEqual(form["quartier"].value(), str(quartier.pk))
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class PublicationExpressTests(TestCase):
+    """Mode express : photo, titre, prix — le reste est déduit."""
+
+    def setUp(self):
+        Categorie.objects.get_or_create(slug="livres", defaults={"nom": "Livres"})
+
+    def donnees(self, **extra):
+        base = {"titre": "Atlas d'anatomie Netter", "prix": 15000, **donnees_lieu(), "action": "publier"}
+        base.update(extra)
+        return base
+
+    def test_express_devine_la_categorie_et_redige_la_description(self):
+        Categorie.objects.get_or_create(slug="anatomie", defaults={"nom": "Anatomie"})
+        self.client.force_login(creer_membre())
+        r = self.client.post(reverse("annonces:express"), {**self.donnees(), "photos": [image_test()]})
+        annonce = Annonce.objects.get()
+        self.assertEqual(annonce.categorie.slug, "anatomie")
+        self.assertIn("Écrivez-moi", annonce.description)
+        self.assertEqual(annonce.etat, "bon")
+        self.assertRedirects(r, reverse("annonces:publiee", args=[annonce.pk]))
+
+    def test_express_sans_categorie_trouvable_demande_de_choisir(self):
+        self.client.force_login(creer_membre())
+        r = self.client.post(reverse("annonces:express"), {**self.donnees(titre="Objet mystère inconnu"), "photos": [image_test()]})
+        self.assertEqual(Annonce.objects.count(), 0)
+        self.assertContains(r, "Choisissez la catégorie la plus proche")
+
+    def test_la_page_de_choix_propose_express_et_complet(self):
+        self.client.force_login(creer_membre())
+        r = self.client.get(reverse("annonces:choisir"))
+        self.assertContains(r, "Express")
+        self.assertContains(r, "Complet")
+        self.assertContains(r, reverse("annonces:express"))
+        self.assertContains(r, reverse("annonces:creer"))
+
+    def test_la_suite_preremplit_la_categorie_et_l_etat(self):
+        vendeur = creer_membre()
+        precedente = creer_annonce(vendeur, "Atlas d'anatomie Netter", prix=12000)
+        self.client.force_login(vendeur)
+        form = self.client.get(reverse("annonces:creer") + f"?apres={precedente.pk}").context["form"]
+        self.assertEqual(form.initial.get("categorie"), precedente.categorie_id)
+        self.assertEqual(form.initial.get("etat"), precedente.etat)
+
+    def test_la_suite_d_un_autre_membre_est_ignoree(self):
+        autre = creer_annonce(creer_membre(), "Objet d'un autre", prix=1000)
+        self.client.force_login(creer_membre())
+        form = self.client.get(reverse("annonces:creer") + f"?apres={autre.pk}").context["form"]
+        self.assertNotIn("categorie", form.initial)
+
+    def test_description_facultative_au_formulaire_complet(self):
+        self.client.force_login(creer_membre())
+        self.client.post(reverse("annonces:creer"), {
+            "titre": "Blouse blanche taille M", "categorie": Categorie.objects.first().pk,
+            "description": "", "prix": 5000, "etat": "tres_bon", **donnees_lieu(),
+            "action": "publier", "photos": [image_test()],
+        })
+        self.assertIn("Écrivez-moi", Annonce.objects.get().description)

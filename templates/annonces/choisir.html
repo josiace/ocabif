@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Que voulez-vous publier ?</h1>
+<div class="choix-mode">
+  <a class="choix-carte" href="{% url 'annonces:express' %}{% if apres %}?apres={{ apres }}{% endif %}">
+    <h2>⚡ Express</h2>
+    <p>Photo, titre, prix — en 30 secondes. La catégorie et la description sont rédigées pour vous.</p>
+  </a>
+  <a class="choix-carte" href="{% url 'annonces:creer' %}{% if apres %}?apres={{ apres }}{% endif %}">
+    <h2>📋 Complet</h2>
+    <p>Tous les détails : description, prix négociable, quartier précis…</p>
+  </a>
+</div>
+{% if apres %}<p class="discret">Vos réglages de la dernière annonce (catégorie, état, lieu) sont repris automatiquement.</p>{% endif %}
+{% endblock %}

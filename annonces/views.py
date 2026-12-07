@@ -19,7 +19,7 @@ from avis import services as ventes
 from avis.services import stats_utilisateur
 from comptes import mesure
 from comptes.decorators import membre_actif_requis
-from comptes.models import Profil
+from comptes.models import Profil, Quartier, Ville
 from comptes.proximite import (
     SEUIL_ELARGIR,
     contexte_proximite,
@@ -32,7 +32,7 @@ from demandes.models import Demande, demandes_pour_annonce
 from messagerie.models import Conversation
 
 from .apercu import apercu_annonce
-from .forms import AnnonceForm, RechercheForm, valider_photos
+from .forms import AnnonceForm, ExpressForm, RechercheForm, valider_photos
 from .models import Annonce, Categorie, PhotoAnnonce
 
 
@@ -339,9 +339,47 @@ def _traiter_formulaire(request, form, annonce=None):
     return redirect("annonces:mes_annonces")
 
 
+def _annonce_suite(request):
+    """L'annonce à imiter (paramètre ?apres=), si elle appartient au membre."""
+    apres = request.GET.get("apres", "")
+    if apres.isdigit():
+        return Annonce.objects.filter(pk=apres, vendeur=request.user).first()
+    return None
+
+
+def _lieu_libelle(form):
+    """Résumé du lieu prérempli, pour l'afficher compact dans le mode express."""
+    ville = Ville.objects.filter(pk=form.initial.get("ville") or 0).first()
+    if ville is None:
+        return None
+    quartier = Quartier.objects.filter(pk=form.initial.get("quartier") or 0).first()
+    return f"{ville.nom}, {quartier.nom}" if quartier else ville.nom
+
+
+@login_required
+def choisir(request):
+    suite = _annonce_suite(request)
+    return render(request, "annonces/choisir.html", {
+        "apres": suite.pk if suite else None, "meta_title": "Publier une annonce",
+    })
+
+
+@login_required
+def express(request):
+    form = ExpressForm(request.POST or None, profil=request.user.profil, suite=_annonce_suite(request))
+    if request.method == "POST":
+        reponse = _traiter_formulaire(request, form)
+        if reponse:
+            return reponse
+    return render(request, "annonces/express.html", {
+        "form": form, "annonce": None, "photos": [], "meta_title": "Publication express",
+        "lieu_libelle": _lieu_libelle(form),
+    })
+
+
 @login_required
 def creer(request):
-    form = AnnonceForm(request.POST or None, profil=request.user.profil)
+    form = AnnonceForm(request.POST or None, profil=request.user.profil, suite=_annonce_suite(request))
     if request.method == "POST":
         reponse = _traiter_formulaire(request, form)
         if reponse:

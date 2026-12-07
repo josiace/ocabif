@@ -336,3 +336,11 @@ body.intro-active { overflow: hidden; }
 @keyframes intro-apparait { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
 @keyframes intro-scintille { 0%, 100% { opacity: .1; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(25deg); } }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
+
+/* Choix du mode de publication (express / complet) */
+.choix-mode { display: grid; gap: 1rem; grid-template-columns: 1fr; max-width: 660px; }
+@media (min-width: 700px) { .choix-mode { grid-template-columns: 1fr 1fr; } }
+.choix-carte { display: block; padding: 1.25rem; background: var(--carte); border: 2px solid var(--bord); border-radius: var(--r-carte); text-decoration: none; box-shadow: var(--ombre-carte); }
+.choix-carte:hover { border-color: var(--or); }
+.choix-carte h2 { font-family: var(--titre); font-size: 1.15rem; margin-bottom: .35rem; }
+.choix-carte p { margin: 0; color: var(--discret); }

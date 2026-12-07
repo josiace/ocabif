@@ -15,9 +15,11 @@ def page(template, titre, description=""):
 
 urlpatterns = [
     path("", views.accueil, name="accueil"),
+    path("vendre/", views.choisir, name="choisir"),
     path("annonces/", views.liste, name="liste"),
     path("annonces/flux.xml", FluxAnnonces(), name="flux"),
     path("annonces/nouvelle/", views.creer, name="creer"),
+    path("annonces/express/", views.express, name="express"),
     path("annonces/<int:pk>/modifier/", views.modifier, name="modifier"),
     path("annonces/<int:pk>/publiee/", views.publiee, name="publiee"),
     path("annonces/<int:pk>/publier/", views.publier, name="publier"),

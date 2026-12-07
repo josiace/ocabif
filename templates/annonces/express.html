@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Publication express</h1>
+
+{% if user.profil.suspendu %}
+  <p class="alerte alerte-error">Votre compte est suspendu : vous pouvez enregistrer des brouillons mais pas publier.</p>
+{% elif not user.profil.peut_publier %}
+  <p class="alerte alerte-warning">Confirmez d'abord votre compte pour publier. <a href="{% url 'comptes:verification' %}">Vérifier mon compte</a></p>
+{% endif %}
+
+<form class="formulaire" method="post" enctype="multipart/form-data" data-max-photos="{{ MAX_PHOTOS }}">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include "partials/champ.html" with champ=form.titre %}
+  {% include "partials/champ.html" with champ=form.categorie %}
+  {% include "partials/champ.html" with champ=form.prix %}
+
+  <fieldset class="groupe">
+    <legend>Photos (jusqu'à {{ MAX_PHOTOS }}) — la première sert de couverture</legend>
+    <input id="photos" class="champ" type="file" name="photos" accept="image/*" capture="environment" multiple>
+    <small class="aide">Photos nettes, en pleine lumière. Elles sont compressées automatiquement pour charger vite.</small>
+    <ul id="apercu-photos" class="photos-existantes"></ul>
+  </fieldset>
+
+  <details class="groupe" {% if form.ville.errors or form.quartier.errors %}open{% endif %}>
+    <summary>📍 Lieu{% if lieu_libelle %} : {{ lieu_libelle }}{% endif %}</summary>
+    {% include "partials/champ.html" with champ=form.pays %}
+    {% include "partials/champ.html" with champ=form.ville %}
+    <div class="groupe{% if form.ville_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_ville">
+      <label for="{{ form.ville_autre.id_for_label }}">{{ form.ville_autre.label }}</label>
+      {{ form.ville_autre }}
+      {% for erreur in form.ville_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </div>
+    {% include "partials/champ.html" with champ=form.quartier %}
+    <div class="groupe{% if form.quartier_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_quartier">
+      <label for="{{ form.quartier_autre.id_for_label }}">{{ form.quartier_autre.label }}</label>
+      {{ form.quartier_autre }}
+      {% for erreur in form.quartier_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+    </div>
+  </details>
+
+  <div class="actions">
+    <button class="btn btn-accent" type="submit" name="action" value="publier">Publier l'annonce</button>
+    <button class="btn btn-secondaire" type="submit" name="action" value="brouillon">Enregistrer en brouillon</button>
+  </div>
+</form>
+<p class="discret">Besoin de plus de détails (description, prix négociable…) ? <a href="{% url 'annonces:creer' %}">Formulaire complet</a>.</p>
+<script type="application/json" id="donnees-lieux">{{ form.donnees_lieux_json }}</script>
+{% endblock %}

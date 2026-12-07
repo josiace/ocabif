@@ -17,6 +17,8 @@ Disallow: /signaler/
 Disallow: /membres/
 Disallow: /mes-annonces/
 Disallow: /annonces/nouvelle/
+Disallow: /annonces/express/
+Disallow: /vendre/
 Disallow: /mes-demandes/
 Disallow: /hors-ligne/
 Disallow: /demarrage/
