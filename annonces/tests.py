@@ -116,6 +116,29 @@ class SeoTests(TestCase):
         self.assertIn("/llms.txt", corps)
         self.assertIn("Allow: /", corps)
 
+    def test_sitemap_exclut_les_categories_vides(self):
+        Categorie.objects.create(nom="Catégorie vide", slug="categorie-vide")
+        corps = self.client.get("/sitemap.xml").content.decode()
+        self.assertNotIn("/categorie/categorie-vide/", corps)
+        self.assertIn("/categorie/", corps)
+
+    def test_faq_indexable_avec_jsonld_et_sitemap(self):
+        r = self.client.get("/faq/")
+        self.assertContains(r, 'content="index,follow"')
+        self.assertContains(r, '"@type": "FAQPage"')
+        self.assertContains(r, "Ocabif ne prend aucune commission")
+        self.assertContains(self.client.get("/sitemap.xml"), "/faq/")
+
+    def test_llms_txt_donne_le_flux_et_le_telephone(self):
+        corps = self.client.get("/llms.txt").content.decode()
+        self.assertIn("Flux des nouvelles annonces", corps)
+        self.assertIn("+223 69 54 93 91", corps)
+
+    def test_accueil_declare_le_contact_de_l_organisation(self):
+        r = self.client.get("/")
+        self.assertContains(r, '"contactPoint"')
+        self.assertContains(r, "afletounoudouprince5@gmail.com")
+
     def test_a_propos_indexable_et_listee_au_sitemap(self):
         r = self.client.get("/a-propos/")
         self.assertContains(r, 'content="index,follow"')
