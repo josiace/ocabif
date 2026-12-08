@@ -52,10 +52,6 @@
     {% for erreur in form.categorie.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
   </div>
 
-  <div class="actions">
-    <button class="btn btn-accent btn-grand btn-plein" type="submit" name="action" value="publier">Publier</button>
-  </div>
-
   <details class="details-express"{% if form.description.errors or form.etat.errors or form.negociable.errors %} open{% endif %}>
     <summary>Ajouter des détails</summary>
     {% include "partials/champ.html" with champ=form.description %}
@@ -78,6 +74,7 @@
   </details>
 
   <div class="actions">
+    <button class="btn btn-accent btn-grand" type="submit" name="action" value="publier">Publier</button>
     <button class="btn btn-secondaire" type="submit" name="action" value="brouillon">Enregistrer en brouillon</button>
   </div>
 </form>

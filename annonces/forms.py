@@ -16,9 +16,9 @@ class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
         model = Annonce
         fields = ["titre", "categorie", "description", "prix", "negociable", "etat"]
         widgets = {
-            "titre": forms.TextInput(attrs={**CLASSE, "placeholder": "Ex. Netter – Atlas d'anatomie humaine"}),
+            "titre": forms.TextInput(attrs={**CLASSE, "placeholder": "Ex. Netter – Atlas d'anatomie humaine", "minlength": 5}),
             "categorie": forms.Select(attrs=CLASSE),
-            "description": forms.Textarea(attrs={**CLASSE, "rows": 6, "placeholder": "Édition, état réel, défauts, raison de la vente…"}),
+            "description": forms.Textarea(attrs={**CLASSE, "rows": 6, "placeholder": "Édition, état réel, défauts, raison de la vente…", "minlength": 15}),
             "prix": forms.NumberInput(attrs={**CLASSE, "min": 0, "step": 500, "inputmode": "numeric"}),
             "etat": forms.Select(attrs=CLASSE),
         }

@@ -297,6 +297,22 @@ class PublicationExpressTests(TestCase):
         annonce = Annonce.objects.get(titre="Blouse blanche taille M")
         self.assertIn("neuf", annonce.description)
 
+    def test_longueurs_minimales_validees_par_le_navigateur(self):
+        self.client.force_login(creer_membre())
+        r = self.client.get(reverse("annonces:creer"))
+        self.assertContains(r, 'minlength="5"')
+        self.assertContains(r, 'minlength="15"')
+
+    def test_bouton_publier_apres_details_et_lieu_avec_brouillon(self):
+        self.client.force_login(creer_membre())
+        r = self.client.get(reverse("annonces:creer"))
+        contenu = r.content.decode()
+        publier = contenu.index('value="publier"')
+        self.assertGreater(publier, contenu.index("Ajouter des détails"))
+        self.assertGreater(publier, contenu.index("lieu-replie"))
+        self.assertLess(publier, contenu.index('value="brouillon"'))
+        self.assertEqual(contenu.count('<div class="actions">'), 1)
+
     def test_lieu_predefini_sur_une_ligne_avec_modifier(self):
         self.client.force_login(creer_membre())
         r = self.client.get(reverse("annonces:creer"))
