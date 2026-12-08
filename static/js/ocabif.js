@@ -61,6 +61,18 @@
     });
   }
 
+  // Mot de passe : bouton « Afficher / Masquer ». Sans JavaScript, le champ reste masqué.
+  document.querySelectorAll("[data-bascule-mdp]").forEach(function (bouton) {
+    var champ = document.getElementById(bouton.getAttribute("aria-controls"));
+    if (!champ) return;
+    bouton.addEventListener("click", function () {
+      var visible = champ.type === "text";
+      champ.type = visible ? "password" : "text";
+      bouton.textContent = visible ? "Afficher" : "Masquer";
+      bouton.setAttribute("aria-pressed", visible ? "false" : "true");
+    });
+  });
+
   // Messagerie : rafraîchissement régulier (polling) toutes les 10 s, sans WebSocket.
   var fil = document.getElementById("fil");
   if (fil) {

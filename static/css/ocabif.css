@@ -88,6 +88,10 @@ p { max-width: 68ch; } .centre p, .carte-formulaire p, .succes p { max-width: no
 .btn-clair { background: transparent; border-color: rgba(255,255,255,.55); color: #fff; } .btn-clair:hover { background: rgba(255,255,255,.12); border-color: #fff; }
 .btn-grand { min-height: 52px; padding-inline: 1.7rem; font-size: 1.05rem; } .btn-petit { min-height: 36px; padding: .3rem .9rem; font-size: .88rem; } .btn-plein { width: 100%; }
 .champ, select.champ, textarea.champ { width: 100%; min-height: 48px; padding: .65rem .85rem; border: 1.5px solid var(--bord-fort); border-radius: var(--r-champ); background: var(--carte); color: var(--encre); font: inherit; transition: border-color .15s, box-shadow .15s; }
+.champ-mdp { display: flex; gap: .5rem; } .champ-mdp .champ { flex: 1 1 auto; min-width: 0; }
+.btn-mdp { flex: 0 0 auto; min-height: 48px; padding: .4rem 1rem; border: 1.5px solid var(--bord-fort); border-radius: var(--r-champ); background: var(--carte); color: var(--indigo); font: 700 .92rem/1.2 var(--texte); cursor: pointer; transition: border-color .15s, background .15s; }
+.btn-mdp:hover { border-color: var(--indigo); background: color-mix(in srgb, var(--indigo) 8%, transparent); }
+@media (prefers-color-scheme: dark) { .btn-mdp { color: #d6d9ff; } }
 .champ:focus { outline: 0; border-color: var(--or-fonce); box-shadow: 0 0 0 4px color-mix(in srgb, var(--or) 35%, transparent); }
 textarea.champ { resize: vertical; min-height: 96px; }
 .groupe { margin-bottom: 1.05rem; } .groupe label, .groupe legend { display: block; font-weight: 700; margin-bottom: .3rem; font-size: .95rem; }
