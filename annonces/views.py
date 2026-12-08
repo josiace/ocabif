@@ -97,6 +97,13 @@ def accueil(request):
             "@context": "https://schema.org", "@type": "Organization",
             "name": settings.SITE_NAME, "url": settings.SITE_URL + "/",
             "logo": settings.SITE_URL + "/static/icons/icon-512.png",
+            "description": "Plateforme de petites annonces d'occasion entre membres vérifiés, basée au Mali : téléphone et identité confirmés, avis après chaque vente.",
+            "areaServed": "ML",
+            "contactPoint": {
+                "@type": "ContactPoint", "contactType": "customer service",
+                "email": settings.CONTACT_EMAIL, "telephone": settings.CONTACT_TELEPHONE,
+                "areaServed": "ML", "availableLanguage": ["fr"],
+            },
         },
     )
     return render(request, "annonces/accueil.html", {
@@ -494,9 +501,61 @@ def llms_txt(request):
     return render(
         request, "llms.txt",
         {"SITE_URL": settings.SITE_URL, "CONTACT_EMAIL": settings.CONTACT_EMAIL,
+         "CONTACT_TELEPHONE": settings.CONTACT_TELEPHONE,
          "categories": Categorie.objects.filter(parent__isnull=True).order_by("nom")},
         content_type="text/plain; charset=utf-8",
     )
+
+
+# Les questions et réponses de /faq/ : même texte affiché et balisé FAQPage pour les moteurs et assistants IA.
+FAQ = [
+    ("Ocabif, c'est quoi ?",
+     "Ocabif est une plateforme de petites annonces d'occasion entre membres vérifiés, basée au Mali et ouverte à "
+     "l'international : livres, matériel scolaire, téléphones, informatique, vêtements, mobilier."),
+    ("Est-ce que c'est gratuit ?",
+     "Oui. L'inscription, la publication d'annonces, la messagerie et les avis sont gratuits. Ocabif ne prend aucune "
+     "commission sur les ventes."),
+    ("Comment savoir si un vendeur est fiable ?",
+     "Chaque membre confirme son numéro de téléphone par code SMS ou WhatsApp ; la pièce justificative des vendeurs "
+     "réguliers est validée à la main par l'équipe. Après chaque vente, l'acheteur et le vendeur se notent "
+     "mutuellement. Rencontrez toujours la personne dans un lieu public et vérifiez l'objet avant de payer."),
+    ("Comment acheter un objet ?",
+     "Parcourez les annonces, discutez avec le vendeur dans la messagerie intégrée, rencontrez-vous dans un lieu "
+     "public, vérifiez l'objet, puis payez directement. Le vendeur confirme ensuite la vente sur Ocabif et chacun "
+     "peut laisser un avis."),
+    ("Comment vendre un objet ?",
+     "Créez un compte et confirmez votre numéro de téléphone, publiez votre annonce avec des photos (gratuit), "
+     "répondez aux acheteurs dans la messagerie, puis marquez l'objet comme vendu en choisissant l'acheteur."),
+    ("Comment se passe le paiement et la livraison ?",
+     "Les échanges d'argent et la remise de l'objet se font directement entre membres, en personne ou par leurs "
+     "moyens habituels (Mobile Money, etc.). Ocabif ne prélève aucune commission et ne gère pas de paiement en "
+     "ligne."),
+    ("Comment signaler un problème ou une arnaque ?",
+     f"Utilisez le bouton « Signaler » présent sur chaque annonce et chaque profil, ou écrivez à "
+     f"{settings.CONTACT_EMAIL}. L'équipe examine chaque signalement et peut avertir ou suspendre un compte."),
+    ("Dans quels pays Ocabif est-il disponible ?",
+     "Ocabif est basé au Mali (Bamako et les autres villes) et ouvert à l'international : choisissez votre pays et "
+     "votre ville à l'inscription ou depuis la page d'accueil."),
+    ("Comment contacter Ocabif ?",
+     f"Par e-mail à {settings.CONTACT_EMAIL} ou par téléphone et WhatsApp au {settings.CONTACT_TELEPHONE}."),
+]
+
+
+def faq(request):
+    jsonld = _jsonld({
+        "@context": "https://schema.org", "@type": "FAQPage",
+        "mainEntity": [
+            {"@type": "Question", "name": question, "acceptedAnswer": {"@type": "Answer", "text": reponse}}
+            for question, reponse in FAQ
+        ],
+    })
+    return render(request, "pages/faq.html", {
+        "faq": FAQ, "jsonld": jsonld,
+        "meta_title": "Questions fréquentes sur Ocabif",
+        "meta_description": "Comment fonctionne Ocabif : vérification des vendeurs, achat, vente, paiement, "
+                            "signalements et contact. Réponses aux questions fréquentes.",
+        "canonical": _url_absolue("/faq/"),
+    })
 
 
 def erreur_404(request, exception=None):

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="texte">
+<h1>Questions fréquentes</h1>
+{% for question, reponse in faq %}
+<h2>{{ question }}</h2>
+<p>{{ reponse }}</p>
+{% endfor %}
+</article>
+{% endblock %}

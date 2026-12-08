@@ -30,7 +30,9 @@ class CategoriesSitemap(_Base):
     priority = 0.9
 
     def items(self):
-        return Categorie.objects.all()
+        # Hors sitemap : les catégories sans aucune annonce en ligne (elles ou leurs enfants), pages vides.
+        remplies = set(Annonce.objects.publiees().values_list("categorie_id", flat=True))
+        return [c for c in Categorie.objects.all() if remplies.intersection(c.ids_avec_enfants())]
 
 
 class PagesSitemap(_Base):
@@ -38,7 +40,7 @@ class PagesSitemap(_Base):
     priority = 0.5
 
     def items(self):
-        return ["annonces:accueil", "annonces:liste", "demandes:liste", "annonces:a_propos", "annonces:conditions", "annonces:confidentialite", "annonces:securite"]
+        return ["annonces:accueil", "annonces:liste", "demandes:liste", "annonces:faq", "annonces:a_propos", "annonces:conditions", "annonces:confidentialite", "annonces:securite"]
 
     def location(self, item):
         return reverse(item)
