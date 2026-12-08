@@ -1,0 +1,13 @@
+{% include "partials/champ.html" with champ=form.pays %}
+{% include "partials/champ.html" with champ=form.ville %}
+<div class="groupe{% if form.ville_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_ville">
+  <label for="{{ form.ville_autre.id_for_label }}">{{ form.ville_autre.label }}</label>
+  {{ form.ville_autre }}
+  {% for erreur in form.ville_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+</div>
+{% include "partials/champ.html" with champ=form.quartier %}
+<div class="groupe{% if form.quartier_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_quartier">
+  <label for="{{ form.quartier_autre.id_for_label }}">{{ form.quartier_autre.label }}</label>
+  {{ form.quartier_autre }}
+  {% for erreur in form.quartier_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+</div>

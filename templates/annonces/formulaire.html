@@ -8,7 +8,7 @@
   {% if user.profil.telephone_refuse %}
     <p class="alerte alerte-error">Votre code de vérification a été refusé : corrigez votre numéro puis redemandez un code pour publier. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Corriger mon numéro</a></p>
   {% elif user.profil.verif_provisoire_expiree %}
-    <p class="alerte alerte-warning">Le délai de 48 h après l'inscription est écoulé : confirmez votre téléphone pour publier. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Vérifier mon compte</a></p>
+    <p class="alerte alerte-warning">Le délai de {{ VERIF_PROVISOIRE_H }} h après l'inscription est écoulé : confirmez votre téléphone pour publier. Vous pouvez préparer votre annonce en <strong>brouillon</strong>. <a href="{% url 'comptes:verification' %}">Vérifier mon compte</a></p>
   {% elif user.profil.statut_verification == 'refuse' %}
     <p class="alerte alerte-error">Votre pièce justificative a été refusée : envoyez une nouvelle photo pour publier de nouveau.</p>
   {% else %}
@@ -16,30 +16,9 @@
   {% endif %}
 {% endif %}
 
-<form class="formulaire" method="post" enctype="multipart/form-data" data-max-photos="{{ MAX_PHOTOS }}">
+<form class="formulaire" method="post" enctype="multipart/form-data" data-max-photos="{{ MAX_PHOTOS }}" data-express>
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="alerte alerte-error">{{ form.non_field_errors }}</div>{% endif %}
-  {% include "partials/champ.html" with champ=form.titre %}
-  {% include "partials/champ.html" with champ=form.categorie %}
-  {% include "partials/champ.html" with champ=form.description %}
-  <div class="ligne-2">
-    {% include "partials/champ.html" with champ=form.prix %}
-    <div class="groupe"><label for="{{ form.negociable.id_for_label }}">{{ form.negociable.label }}</label><label class="case">{{ form.negociable }} Oui</label></div>
-  </div>
-  {% include "partials/champ.html" with champ=form.etat %}
-  {% include "partials/champ.html" with champ=form.pays %}
-  {% include "partials/champ.html" with champ=form.ville %}
-  <div class="groupe{% if form.ville_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_ville">
-    <label for="{{ form.ville_autre.id_for_label }}">{{ form.ville_autre.label }}</label>
-    {{ form.ville_autre }}
-    {% for erreur in form.ville_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
-  </div>
-  {% include "partials/champ.html" with champ=form.quartier %}
-  <div class="groupe{% if form.quartier_autre.errors %} groupe-erreur{% endif %}" data-autre-de="id_quartier">
-    <label for="{{ form.quartier_autre.id_for_label }}">{{ form.quartier_autre.label }}</label>
-    {{ form.quartier_autre }}
-    {% for erreur in form.quartier_autre.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
-  </div>
 
   <fieldset class="groupe">
     <legend>Photos (jusqu'à {{ MAX_PHOTOS }}) — la première sert de couverture</legend>
@@ -56,13 +35,46 @@
     <ul id="apercu-photos" class="photos-existantes"></ul>
   </fieldset>
 
+  {% include "partials/champ.html" with champ=form.titre %}
+  {% include "partials/champ.html" with champ=form.prix %}
+
+  <div class="groupe{% if form.categorie.errors %} groupe-erreur{% endif %}" role="radiogroup" aria-label="Catégorie">
+    <span class="etiquette">Catégorie</span>
+    <div class="grille-categories">
+      {% for c in form.categorie.field.queryset %}
+      <label class="btn-categorie" for="id_categorie_{{ c.pk }}">
+        <input type="radio" name="categorie" id="id_categorie_{{ c.pk }}" value="{{ c.pk }}"
+               {% if form.categorie.value|stringformat:"s" == c.pk|stringformat:"s" %}checked{% endif %} required>
+        <span>{{ c.nom }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% for erreur in form.categorie.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
+  </div>
+
+  <details class="details-express"{% if form.description.errors or form.etat.errors or form.negociable.errors %} open{% endif %}>
+    <summary>Ajouter des détails</summary>
+    {% include "partials/champ.html" with champ=form.description %}
+    {% include "partials/champ.html" with champ=form.etat %}
+    <div class="groupe"><label for="{{ form.negociable.id_for_label }}">{{ form.negociable.label }}</label><label class="case">{{ form.negociable }} Oui</label></div>
+  </details>
+
+  {% if form.lieu_predefini and not form.lieu_en_erreur %}
+  <details class="details-express lieu-replie">
+    <summary>{{ form.lieu_predefini }} — Modifier</summary>
+    {% include "partials/champs_lieu.html" %}
+  </details>
+  {% else %}
+  {% include "partials/champs_lieu.html" %}
+  {% endif %}
+
   <details class="interdits">
     <summary>Objets interdits</summary>
     <p>Médicaments et produits de santé réglementés, armes, drogues, documents officiels (cartes, diplômes), objets volés, contenus pour adultes, animaux. Toute annonce signalée peut être supprimée sans préavis.</p>
   </details>
 
   <div class="actions">
-    <button class="btn btn-accent" type="submit" name="action" value="publier">Publier l'annonce</button>
+    <button class="btn btn-accent btn-grand" type="submit" name="action" value="publier">Publier</button>
     <button class="btn btn-secondaire" type="submit" name="action" value="brouillon">Enregistrer en brouillon</button>
   </div>
 </form>

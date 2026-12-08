@@ -95,6 +95,17 @@ textarea.champ { resize: vertical; min-height: 96px; }
 .aide { display: block; color: var(--discret); margin-top: .25rem; font-size: .88rem; } .erreur { display: block; color: var(--danger); margin-top: .25rem; font-weight: 600; font-size: .9rem; }
 fieldset { border: 1.5px solid var(--bord); border-radius: var(--r-carte); padding: .9rem 1.1rem; margin: 0 0 1.1rem; background: var(--carte); }
 legend { padding: 0 .4rem; }
+/* Publication express : catégories en gros boutons, blocs « détails » et lieu repliés. */
+.etiquette { display: block; font-weight: 700; margin-bottom: .3rem; font-size: .95rem; }
+.grille-categories { display: flex; flex-wrap: wrap; gap: .55rem; }
+.btn-categorie { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem 1.05rem; border: 2px solid var(--bord-fort); border-radius: var(--r-pastille); font-weight: 700; font-size: .95rem; cursor: pointer; transition: background .15s, border-color .15s; }
+.btn-categorie:has(input:checked) { background: var(--or-doux); border-color: var(--or-fonce); }
+.btn-categorie input { margin: 0; accent-color: var(--or-fonce); }
+details.details-express { border: 1.5px solid var(--bord); border-radius: var(--r-carte); padding: .75rem 1.1rem; margin: 0 0 1.1rem; background: var(--carte); }
+details.details-express > summary { font-weight: 700; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+details.details-express[open] > summary { margin-bottom: .75rem; }
+details.details-express[open] > summary::after, details.details-express > summary::after { content: "⌄"; margin-left: auto; padding-left: 1rem; }
+details.details-express[open] > summary::after { content: "⌃"; }
 .case, .choix { display: flex; align-items: center; gap: .6rem; font-weight: 500 !important; padding: .35rem 0; cursor: pointer; }
 input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; accent-color: var(--indigo-2); }
 .ligne-2 { display: grid; gap: 0 1rem; grid-template-columns: 1fr; } @media (min-width: 640px) { .ligne-2 { grid-template-columns: 1fr 1fr; } }

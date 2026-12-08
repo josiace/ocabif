@@ -220,7 +220,7 @@ class Profil(models.Model):
     # --- vérification provisoire (téléphone pas encore confirmé) ---
     @property
     def en_verification_provisoire(self):
-        """Pendant 24 h après l'inscription : téléphone non confirmé, non refusé, non suspendu."""
+        """Pendant VERIF_PROVISOIRE_H après l'inscription : téléphone non confirmé, non refusé, non suspendu."""
         return (
             not self.telephone_verifie
             and not self.telephone_refuse
@@ -230,7 +230,7 @@ class Profil(models.Model):
 
     @property
     def verif_provisoire_expiree(self):
-        """24 h sans confirmation du téléphone : les annonces sont masquées."""
+        """Délai provisoire écoulé sans confirmation du téléphone : les annonces sont masquées."""
         return (
             not self.telephone_verifie
             and not self.telephone_refuse

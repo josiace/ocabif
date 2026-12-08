@@ -25,4 +25,5 @@ def site(request):
         "DEMANDE_DUREE_JOURS": settings.DEMANDE_DUREE_JOURS,
         "MAX_PHOTOS": settings.MAX_PHOTOS_PAR_ANNONCE,
         "MAX_SANS_CARTE": settings.ANNONCES_SANS_CARTE_MAX,
+        "VERIF_PROVISOIRE_H": settings.VERIF_PROVISOIRE_H,
     }

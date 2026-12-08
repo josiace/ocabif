@@ -308,7 +308,10 @@ def _traiter_formulaire(request, form, annonce=None):
                     "Votre code de vérification a été refusé : corrigez votre numéro puis redemandez un code pour publier.",
                 )
             elif profil.verif_provisoire_expiree:
-                messages.warning(request, "Le délai de 24 h est écoulé : confirmez votre téléphone pour publier.")
+                messages.warning(
+                    request,
+                    f"Le délai de {settings.VERIF_PROVISOIRE_H} h est écoulé : confirmez votre téléphone pour publier.",
+                )
             elif profil.statut_verification == Profil.REFUSE:
                 messages.warning(request, "Votre pièce justificative a été refusée : envoyez une nouvelle photo pour publier de nouveau.")
             else:
@@ -332,7 +335,7 @@ def _traiter_formulaire(request, form, annonce=None):
                 messages.success(
                     request,
                     "Votre annonce est en ligne, avec la mention « Vérification en cours ». "
-                    "Confirmez votre téléphone dans les 24 h pour qu'elle reste publiée.",
+                    f"Confirmez votre téléphone dans les {settings.VERIF_PROVISOIRE_H} h pour qu'elle reste publiée.",
                 )
             return redirect("annonces:publiee", pk=objet.pk)
     else:
