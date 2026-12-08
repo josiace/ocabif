@@ -33,22 +33,55 @@
     }, true);
   });
 
-  // Formulaire d'annonce : limite et aperçu des photos choisies.
+  // Formulaire d'annonce : limite, aperçu et redimensionnement des photos choisies.
+  // Avant l'envoi, chaque photo est redimensionnée dans le navigateur (côté le plus long
+  // 1600 px, JPEG, orientation EXIF respectée) pour alléger l'upload mobile. En cas
+  // d'échec (format exotique, API absente), le fichier original est envoyé tel quel.
   var champPhotos = document.getElementById("photos");
   var apercu = document.getElementById("apercu-photos");
   if (champPhotos && apercu) {
     var formulaire = champPhotos.closest("form");
     var max = parseInt(formulaire.dataset.maxPhotos || "5", 10);
     var deja = formulaire.querySelectorAll(".photos-existantes input[type=checkbox]").length;
-    champPhotos.addEventListener("change", function () {
+    var COTE_MAX = 1600;
+    var QUALITE_JPEG = 0.85;
+
+    function charger_image(fichier) {
+      if (window.createImageBitmap) return createImageBitmap(fichier, { imageOrientation: "from-image" });
+      return new Promise(function (resoudre, rejeter) {
+        var url = URL.createObjectURL(fichier);
+        var img = new Image();
+        img.onload = function () { URL.revokeObjectURL(url); resoudre(img); };
+        img.onerror = function () { URL.revokeObjectURL(url); rejeter(new Error("image illisible")); };
+        img.src = url;
+      });
+    }
+
+    function redimensionner(fichier) {
+      return charger_image(fichier).then(function (img) {
+        if (Math.max(img.width, img.height) <= COTE_MAX) return fichier;
+        var echelle = COTE_MAX / Math.max(img.width, img.height);
+        var canevas = document.createElement("canvas");
+        canevas.width = Math.round(img.width * echelle);
+        canevas.height = Math.round(img.height * echelle);
+        var contexte = canevas.getContext("2d");
+        contexte.fillStyle = "#fff";
+        contexte.fillRect(0, 0, canevas.width, canevas.height);
+        contexte.drawImage(img, 0, 0, canevas.width, canevas.height);
+        if (img.close) img.close();
+        return new Promise(function (resoudre, rejeter) {
+          canevas.toBlob(function (blob) {
+            if (!blob) { rejeter(new Error("encodage impossible")); return; }
+            var nom = fichier.name.replace(/\.[^.]+$/, "") + ".jpg";
+            resoudre(new File([blob], nom, { type: "image/jpeg" }));
+          }, "image/jpeg", QUALITE_JPEG);
+        });
+      });
+    }
+
+    function montrer_apercu() {
       apercu.innerHTML = "";
-      var fichiers = Array.prototype.slice.call(champPhotos.files);
-      if (fichiers.length + deja > max) {
-        window.alert("Maximum " + max + " photos par annonce.");
-        champPhotos.value = "";
-        return;
-      }
-      fichiers.forEach(function (f) {
+      Array.prototype.slice.call(champPhotos.files).forEach(function (f) {
         if (!f.type.startsWith("image/")) return;
         var li = document.createElement("li");
         var img = document.createElement("img");
@@ -58,6 +91,25 @@
         li.appendChild(img);
         apercu.appendChild(li);
       });
+    }
+
+    champPhotos.addEventListener("change", function () {
+      apercu.innerHTML = "";
+      var fichiers = Array.prototype.slice.call(champPhotos.files);
+      if (fichiers.length + deja > max) {
+        window.alert("Maximum " + max + " photos par annonce.");
+        champPhotos.value = "";
+        return;
+      }
+      Promise.all(fichiers.map(function (f) {
+        return redimensionner(f).catch(function () { return f; });
+      })).then(function (resultat) {
+        if (!window.DataTransfer) return;
+        var transfert = new DataTransfer();
+        resultat.forEach(function (f) { transfert.items.add(f); });
+        champPhotos.files = transfert.files;
+        montrer_apercu();
+      }).catch(function () {});
     });
   }
 
