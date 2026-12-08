@@ -313,6 +313,15 @@ class PublicationExpressTests(TestCase):
         self.assertLess(publier, contenu.index('value="brouillon"'))
         self.assertEqual(contenu.count('<div class="actions">'), 1)
 
+    def test_le_js_redimensionne_les_photos_avant_envoi(self):
+        from pathlib import Path
+        from django.conf import settings
+        js = (Path(settings.BASE_DIR) / "static" / "js" / "ocabif.js").read_text()
+        self.assertIn("COTE_MAX = 1600", js)
+        self.assertIn('"image/jpeg"', js)
+        self.assertIn("imageOrientation", js)
+        self.assertIn("DataTransfer", js)
+
     def test_lieu_predefini_sur_une_ligne_avec_modifier(self):
         self.client.force_login(creer_membre())
         r = self.client.get(reverse("annonces:creer"))
