@@ -71,6 +71,13 @@ class Annonce(models.Model):
         ("bon", "Bon état"),
         ("usage", "Usé / à réparer"),
     ]
+    VENTE, DON, LOCATION, ECHANGE = "vente", "don", "location", "echange"
+    TYPES = [
+        (VENTE, "À vendre"),
+        (DON, "Don"),
+        (LOCATION, "Location"),
+        (ECHANGE, "Échange"),
+    ]
 
     vendeur = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="annonces"
@@ -79,6 +86,7 @@ class Annonce(models.Model):
     titre = models.CharField(max_length=120)
     slug = models.SlugField(max_length=160, blank=True, editable=False)
     description = models.TextField(max_length=5000)
+    type_publication = models.CharField("type de publication", max_length=10, choices=TYPES, default="vente", db_index=True)
     prix = models.PositiveIntegerField("prix (FCFA)", help_text="En francs CFA. 0 = gratuit.")
     negociable = models.BooleanField("prix négociable", default=False)
     etat = models.CharField("état", max_length=10, choices=ETATS, default="bon")

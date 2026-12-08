@@ -6,6 +6,7 @@
         {% if photo %}<img src="{{ photo.image.url }}" alt="{{ photo.alt }}" loading="lazy" decoding="async">{% else %}<span class="sans-photo" aria-hidden="true">Pas de photo</span>{% endif %}
       {% endwith %}
       {% if annonce.est_vendue %}<span class="badge badge-vendu">Vendu</span>
+      {% elif annonce.type_publication != "vente" %}<span class="badge">{{ annonce.get_type_publication_display }}</span>
       {% elif annonce.vendeur_en_verification %}<span class="badge badge-warning">Vérification en cours</span>
       {% elif annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}
     </div>

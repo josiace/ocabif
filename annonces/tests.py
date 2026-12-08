@@ -7,6 +7,8 @@ from PIL import Image
 
 from comptes.testutils import bamako, creer_annonce, creer_membre, donnees_lieu, image_test
 
+from .forms import AnnonceForm
+
 from .images import preparer_image
 from .models import Annonce, Categorie
 
@@ -251,3 +253,69 @@ class PrefillLieuTests(TestCase):
         self.assertEqual(form["pays"].value(), "ML")
         self.assertEqual(form["ville"].value(), str(ville.pk))
         self.assertEqual(form["quartier"].value(), str(quartier.pk))
+
+
+class TypesPublicationTests(TestCase):
+    """Publication express : Vente, Don, Location ou Échange ; le prix suit le type."""
+
+    def setUp(self):
+        self.cat = Categorie.objects.get_or_create(slug="livres", defaults={"nom": "Livres"})[0]
+        self.vendeur = creer_membre()
+
+    def donnees(self, **extra):
+        base = {"titre": "Table d'étude en bois", "categorie": str(self.cat.pk),
+                "description": "Solide, à venir chercher sur place.",
+                "type_publication": "vente", "prix": 12000, "etat": "bon", **donnees_lieu()}
+        base.update(extra)
+        return base
+
+    def test_vente_exige_un_prix(self):
+        form = AnnonceForm(self.donnees(prix=""))
+        self.assertFalse(form.is_valid())
+        self.assertIn("prix", form.errors)
+
+    def test_location_exige_un_prix(self):
+        form = AnnonceForm(self.donnees(type_publication="location", prix=""))
+        self.assertFalse(form.is_valid())
+        self.assertIn("prix", form.errors)
+
+    def test_don_sans_prix_est_valide_et_gratuit(self):
+        form = AnnonceForm(self.donnees(type_publication="don", prix="", negociable="on"))
+        self.assertTrue(form.is_valid(), form.errors)
+        annonce = form.save(commit=False)
+        annonce.vendeur = self.vendeur
+        annonce.statut = Annonce.PUBLIEE
+        annonce.save()
+        self.assertEqual((annonce.prix, annonce.negociable), (0, False))
+
+    def test_echange_sans_prix_est_valide(self):
+        form = AnnonceForm(self.donnees(type_publication="echange", prix=""))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["prix"], 0)
+
+    def test_annonces_existantes_restent_des_ventes(self):
+        self.assertEqual(creer_annonce(self.vendeur).type_publication, "vente")
+
+    def test_filtre_par_type_dans_la_liste(self):
+        don = creer_annonce(self.vendeur, "Robe en wax")
+        Annonce.objects.filter(pk=don.pk).update(type_publication=Annonce.DON)
+        creer_annonce(self.vendeur, "Roman polici")
+        r = self.client.get(reverse("annonces:liste") + "?type=don")
+        self.assertContains(r, "Robe en wax")
+        self.assertNotContains(r, "Roman polici")
+        self.assertContains(r, "noindex,follow")  # filtre actif
+
+    def test_badge_type_sur_la_carte_et_le_detail(self):
+        don = creer_annonce(self.vendeur, "Robe en wax")
+        Annonce.objects.filter(pk=don.pk).update(type_publication=Annonce.DON, prix=0)
+        r = self.client.get(reverse("annonces:liste"))
+        self.assertContains(r, ">Don</span>")
+        r = self.client.get(don.get_absolute_url())
+        self.assertContains(r, ">Don</span>")
+        self.assertContains(r, "Gratuit")
+
+    def test_formulaire_propose_les_quatre_types(self):
+        self.client.force_login(self.vendeur)
+        r = self.client.get(reverse("annonces:creer"))
+        for libelle in ("À vendre", "Don", "Location", "Échange"):
+            self.assertContains(r, libelle)

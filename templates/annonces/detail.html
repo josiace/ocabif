@@ -29,7 +29,7 @@
 
   <div class="detail-infos">
     <h1>{{ annonce.titre }}</h1>
-    <p class="detail-prix">{% prix_local annonce.prix %}{% if annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}</p>
+    <p class="detail-prix">{% if annonce.type_publication != "vente" %}<span class="badge">{{ annonce.get_type_publication_display }}</span> {% endif %}{% prix_local annonce.prix %}{% if annonce.negociable and annonce.prix %}<span class="badge">Négociable</span>{% endif %}</p>
     <dl class="fiche">
       <dt>État</dt><dd>{{ annonce.get_etat_display }}</dd>
       <dt>Lieu</dt><dd>{% if annonce.lieu %}{{ annonce.lieu }}, {% endif %}{{ annonce.ville }}</dd>
