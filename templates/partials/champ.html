@@ -1,6 +1,13 @@
 <div class="groupe{% if champ.errors %} groupe-erreur{% endif %}">
   <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>
+  {% if champ.field.widget.input_type == "password" %}
+  <div class="champ-mdp">
+    {{ champ }}
+    <button type="button" class="btn-mdp" data-bascule-mdp aria-pressed="false" aria-controls="{{ champ.id_for_label }}">Afficher</button>
+  </div>
+  {% else %}
   {{ champ }}
+  {% endif %}
   {% if champ.help_text %}<small class="aide">{{ champ.help_text }}</small>{% endif %}
   {% for erreur in champ.errors %}<small class="erreur">{{ erreur }}</small>{% endfor %}
 </div>
