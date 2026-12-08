@@ -123,6 +123,8 @@ def _liste(request, categorie=None):
     if d.get("q"):
         for mot in d["q"].split():
             qs = qs.filter(Q(titre__icontains=mot) | Q(description__icontains=mot))
+    if d.get("type"):
+        qs = qs.filter(type_publication=d["type"])
     if d.get("prix_min") is not None:
         qs = qs.filter(prix__gte=d["prix_min"])
     if d.get("prix_max") is not None:
@@ -141,7 +143,7 @@ def _liste(request, categorie=None):
         qs = tri_proximite(qs, prox)  # tri en base : mon quartier, le reste de ma ville, mon pays
 
     page = Paginator(qs, settings.ANNONCES_PAR_PAGE).get_page(request.GET.get("page"))
-    filtres_actifs = any(d.get(k) for k in ("q", "prix_min", "prix_max", "etat", "lieu", "tri")) or (
+    filtres_actifs = any(d.get(k) for k in ("q", "type", "prix_min", "prix_max", "etat", "lieu", "tri")) or (
         categorie is None and d.get("categorie")
     ) or bool(request.GET.get("portee"))
 

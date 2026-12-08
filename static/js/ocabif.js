@@ -252,3 +252,20 @@
   });
   setTimeout(fermer, 4000);
 })();
+
+// Type de publication : un don ou un échange n'a ni prix ni négociation.
+(function () {
+  "use strict";
+  var radios = document.querySelectorAll('input[name="type_publication"]');
+  if (!radios.length) return;
+  var prix = document.getElementById("id_prix");
+  var negociable = document.getElementById("id_negociable");
+  var actualiser = function () {
+    var choisie = document.querySelector('input[name="type_publication"]:checked');
+    var sans_prix = choisie && (choisie.value === "don" || choisie.value === "echange");
+    if (prix) { prix.disabled = sans_prix; if (sans_prix) prix.value = ""; }
+    if (negociable) negociable.disabled = sans_prix;
+  };
+  radios.forEach(function (radio) { radio.addEventListener("change", actualiser); });
+  actualiser();
+})();

@@ -76,7 +76,7 @@ def prix_html(valeur):
     except (TypeError, ValueError):
         return ""
     if n == 0:
-        return format_html('<span class="prix-n">Gratuit</span>')
+        return format_html('<span class="prix-n">{}</span>', "Gratuit")
     return format_html('<span class="prix-n">{}</span> <span class="prix-u">FCFA</span>', f"{n:,}".replace(",", " "))
 
 

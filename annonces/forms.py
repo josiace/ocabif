@@ -13,10 +13,11 @@ CLASSE = {"class": "champ"}
 class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
     class Meta:
         model = Annonce
-        fields = ["titre", "categorie", "description", "prix", "negociable", "etat"]
+        fields = ["titre", "categorie", "type_publication", "description", "prix", "negociable", "etat"]
         widgets = {
             "titre": forms.TextInput(attrs={**CLASSE, "placeholder": "Ex. Netter – Atlas d'anatomie humaine"}),
             "categorie": forms.Select(attrs=CLASSE),
+            "type_publication": forms.RadioSelect(attrs=CLASSE),
             "description": forms.Textarea(attrs={**CLASSE, "rows": 6, "placeholder": "Édition, état réel, défauts, raison de la vente…"}),
             "prix": forms.NumberInput(attrs={**CLASSE, "min": 0, "step": 500, "inputmode": "numeric"}),
             "etat": forms.Select(attrs=CLASSE),
@@ -28,6 +29,10 @@ class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
         # Seules les catégories « feuilles » (ou sans enfants) sont proposées.
         self.fields["categorie"].queryset = Categorie.objects.select_related("parent").order_by("parent__ordre", "ordre", "nom")
         self.fields["categorie"].empty_label = "Choisir une catégorie"
+        self.fields["prix"].required = False  # requis seulement pour une vente ou une location (voir clean)
+        self.fields["prix"].help_text = "En francs CFA. Facultatif pour un don ou un échange."
+        self.fields["type_publication"].required = False  # défaut : vente (voir clean)
+        self.fields["type_publication"].initial = Annonce.VENTE
         # Préremplissage depuis l'annonce en cours, sinon le profil du membre,
         # sinon sa dernière publication (comptes anciens sans ville au profil).
         if self.instance.pk:
@@ -54,6 +59,16 @@ class AnnonceForm(ChampsLieuMixin, forms.ModelForm):
         if commit:
             objet.save()
         return objet
+
+    def clean(self):
+        data = super().clean()
+        type_publication = data.get("type_publication") or Annonce.VENTE
+        data["type_publication"] = type_publication
+        if type_publication in (Annonce.DON, Annonce.ECHANGE):
+            data["prix"], data["negociable"] = 0, False
+        elif data.get("prix") is None:
+            self.add_error("prix", "Indiquez votre prix en FCFA.")
+        return data
 
     def clean_titre(self):
         titre = " ".join(self.cleaned_data["titre"].split())
@@ -82,6 +97,7 @@ def valider_photos(fichiers, deja_presentes=0):
 class RechercheForm(forms.Form):
     q = forms.CharField(required=False, max_length=80)
     categorie = forms.CharField(required=False)
+    type = forms.ChoiceField(required=False, choices=[("", "Tous")] + Annonce.TYPES, widget=forms.Select(attrs={**CLASSE, "id": "f-type"}))
     prix_min = forms.IntegerField(required=False, min_value=0, widget=forms.NumberInput(attrs={**CLASSE, "id": "f-min", "inputmode": "numeric"}))
     prix_max = forms.IntegerField(required=False, min_value=0, widget=forms.NumberInput(attrs={**CLASSE, "id": "f-max", "inputmode": "numeric"}))
     etat = forms.ChoiceField(required=False, choices=[("", "Tous")] + Annonce.ETATS, widget=forms.Select(attrs={**CLASSE, "id": "f-etat"}))
