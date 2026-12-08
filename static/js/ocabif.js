@@ -24,6 +24,15 @@
     });
   });
 
+  // Publication express : validation côté navigateur, sans recharger la page (les photos
+  // choisies sont conservées). Un champ invalide révèle le bloc « détails » ou le lieu.
+  document.querySelectorAll("form[data-express]").forEach(function (form) {
+    form.addEventListener("invalid", function (e) {
+      var details = e.target.closest("details");
+      if (details) details.open = true;
+    }, true);
+  });
+
   // Formulaire d'annonce : limite et aperçu des photos choisies.
   var champPhotos = document.getElementById("photos");
   var apercu = document.getElementById("apercu-photos");

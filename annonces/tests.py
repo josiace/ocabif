@@ -251,3 +251,93 @@ class PrefillLieuTests(TestCase):
         self.assertEqual(form["pays"].value(), "ML")
         self.assertEqual(form["ville"].value(), str(ville.pk))
         self.assertEqual(form["quartier"].value(), str(quartier.pk))
+
+
+class PublicationExpressTests(TestCase):
+    """Formulaire express : photos, titre, prix, catégorie en boutons, puis détails facultatifs."""
+
+    def setUp(self):
+        Categorie.objects.get_or_create(slug="livres", defaults={"nom": "Livres"})
+
+    def donnees(self, **extra):
+        cat = Categorie.objects.first()
+        base = {"titre": "Blouse blanche taille M", "categorie": cat.pk,
+                "prix": 5000, **donnees_lieu(), "action": "publier"}
+        base.update(extra)
+        return base
+
+    def test_formulaire_express_categories_en_boutons(self):
+        self.client.force_login(creer_membre())
+        r = self.client.get(reverse("annonces:creer"))
+        self.assertContains(r, 'type="radio" name="categorie"')
+        self.assertContains(r, "grille-categories")
+        self.assertContains(r, "Ajouter des détails")
+        self.assertContains(r, "data-express")
+
+    def test_details_ouverts_si_erreur_sur_les_details(self):
+        self.client.force_login(creer_membre())
+        r = self.client.post(reverse("annonces:creer"), {**self.donnees(), "description": "court"})
+        self.assertContains(r, '<details class="details-express" open>')
+        self.assertContains(r, "15 caractères minimum")
+
+    def test_description_facultative_generee_du_titre_etat_ville(self):
+        u = creer_membre()
+        self.client.force_login(u)
+        self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test()]})
+        annonce = Annonce.objects.get(titre="Blouse blanche taille M")
+        self.assertEqual(annonce.statut, Annonce.PUBLIEE)
+        self.assertIn("Blouse blanche taille M", annonce.description)
+        self.assertIn("bon état", annonce.description)
+        self.assertIn("Bamako", annonce.description)
+
+    def test_description_facultative_generee_avec_etat_choisi(self):
+        u = creer_membre()
+        self.client.force_login(u)
+        self.client.post(reverse("annonces:creer"), {**self.donnees(etat="neuf"), "photos": [image_test()]})
+        annonce = Annonce.objects.get(titre="Blouse blanche taille M")
+        self.assertIn("neuf", annonce.description)
+
+    def test_lieu_predefini_sur_une_ligne_avec_modifier(self):
+        self.client.force_login(creer_membre())
+        r = self.client.get(reverse("annonces:creer"))
+        self.assertContains(r, "Badalabougou, Bamako")
+        self.assertContains(r, "— Modifier")
+
+    def test_champs_lieu_visibles_sans_lieu_connu(self):
+        u = creer_membre()
+        p = u.profil
+        p.pays = None
+        p.ville = None
+        p.quartier = None
+        p.save()
+        self.client.force_login(u)
+        r = self.client.get(reverse("annonces:creer"))
+        self.assertNotContains(r, "— Modifier")
+        self.assertNotContains(r, "lieu-replie")
+
+    def test_champs_lieu_visibles_si_lieu_incoherent(self):
+        u = creer_membre()
+        self.client.force_login(u)
+        r = self.client.post(reverse("annonces:creer"), {**self.donnees(), "ville": "999999"})
+        self.assertContains(r, "Choisissez votre ville")
+        self.assertNotContains(r, "lieu-replie")
+
+    def test_message_delai_provisoire_issu_du_reglage(self):
+        from django.utils import timezone
+        from comptes.models import Profil
+        with override_settings(VERIF_PROVISOIRE_H=7):
+            u = creer_membre(verifie=False)
+            Profil.objects.filter(pk=u.profil.pk).update(date_inscription=timezone.now() - timedelta(hours=8))
+            self.client.force_login(u)
+            r = self.client.post(reverse("annonces:creer"), {**self.donnees(), "photos": [image_test()]}, follow=True)
+            self.assertContains(r, "Le délai de 7 h est écoulé")
+
+    def test_page_formulaire_affiche_le_delai_du_reglage(self):
+        from django.utils import timezone
+        from comptes.models import Profil
+        u = creer_membre(verifie=False)
+        with override_settings(VERIF_PROVISOIRE_H=9):
+            Profil.objects.filter(pk=u.profil.pk).update(date_inscription=timezone.now() - timedelta(hours=10))
+            self.client.force_login(u)
+            r = self.client.get(reverse("annonces:creer"))
+            self.assertContains(r, "délai de 9 h après l'inscription")

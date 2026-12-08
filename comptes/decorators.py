@@ -28,7 +28,7 @@ def telephone_requis(vue):
 
 
 def membre_actif_requis(vue):
-    """Compte actif : téléphone confirmé, ou période provisoire de 24 h (téléphone pas encore confirmé)."""
+    """Compte actif : téléphone confirmé, ou période provisoire de VERIF_PROVISOIRE_H (téléphone pas encore confirmé)."""
 
     @login_required
     @wraps(vue)
