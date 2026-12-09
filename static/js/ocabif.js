@@ -24,6 +24,17 @@
     });
   });
 
+  // État « envoi » : dès qu'un formulaire part vraiment, son bouton affiche une roue
+  // (utile pendant l'envoi des photos). Ne se déclenche pas si la validation ou une
+  // confirmation a annulé l'envoi.
+  document.querySelectorAll("form").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      if (e.defaultPrevented) return;
+      var bouton = form.querySelector("button[type=submit], button:not([type])");
+      if (bouton) bouton.setAttribute("data-envoi", "");
+    });
+  });
+
   // Publication express : validation côté navigateur, sans recharger la page (les photos
   // choisies sont conservées). Un champ invalide révèle le bloc « détails » ou le lieu.
   document.querySelectorAll("form[data-express]").forEach(function (form) {

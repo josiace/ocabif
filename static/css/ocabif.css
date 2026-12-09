@@ -351,3 +351,88 @@ body.intro-active { overflow: hidden; }
 @keyframes intro-apparait { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
 @keyframes intro-scintille { 0%, 100% { opacity: .1; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(25deg); } }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
+
+/* ─────────── Motion design : parcours complet ───────────
+   Tout est subtil, rapide (< 500 ms) et coupé si « réduire les animations ». */
+
+/* Transitions de vue entre les pages : le contenu glisse au lieu de claquer.
+   Amélioration progressive : les autres navigateurs gardent l'entrée de page CSS. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: vt-sortie .16s ease-in both; }
+  ::view-transition-new(root) { animation: vt-entree .3s ease-out both; }
+}
+@keyframes vt-sortie { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes vt-entree { from { opacity: 0; transform: translateY(10px); } }
+
+/* Entrée du contenu principal, seulement sans transitions de vue. */
+@supports not (view-transition-name: none) {
+  .principal { animation: surgir .32s ease-out both; }
+}
+
+/* Listes : les cartes apparaissent en cascade légère. */
+.grille > *, .grille-demandes > *, .cat-grille > *, .liste-gestion > *, .tuiles > * {
+  animation: surgir .45s cubic-bezier(.2, .8, .2, 1) both;
+}
+.grille > *:nth-child(2), .grille-demandes > *:nth-child(2), .cat-grille > *:nth-child(2), .liste-gestion > *:nth-child(2), .tuiles > *:nth-child(2) { animation-delay: .05s; }
+.grille > *:nth-child(3), .grille-demandes > *:nth-child(3), .cat-grille > *:nth-child(3), .liste-gestion > *:nth-child(3), .tuiles > *:nth-child(3) { animation-delay: .1s; }
+.grille > *:nth-child(4), .grille-demandes > *:nth-child(4), .cat-grille > *:nth-child(4), .liste-gestion > *:nth-child(4), .tuiles > *:nth-child(4) { animation-delay: .15s; }
+.grille > *:nth-child(5), .grille-demandes > *:nth-child(5), .cat-grille > *:nth-child(5), .liste-gestion > *:nth-child(5), .tuiles > *:nth-child(5) { animation-delay: .2s; }
+.grille > *:nth-child(6), .grille-demandes > *:nth-child(6), .cat-grille > *:nth-child(6), .liste-gestion > *:nth-child(6), .tuiles > *:nth-child(6) { animation-delay: .25s; }
+.grille > *:nth-child(7), .grille-demandes > *:nth-child(7), .cat-grille > *:nth-child(7), .liste-gestion > *:nth-child(7), .tuiles > *:nth-child(7) { animation-delay: .3s; }
+.grille > *:nth-child(8), .grille-demandes > *:nth-child(8), .cat-grille > *:nth-child(8), .liste-gestion > *:nth-child(8), .tuiles > *:nth-child(8) { animation-delay: .35s; }
+.grille > *:nth-child(n+9), .grille-demandes > *:nth-child(n+9), .cat-grille > *:nth-child(n+9), .liste-gestion > *:nth-child(n+9), .tuiles > *:nth-child(n+9) { animation-delay: .4s; }
+
+/* Messages flash et blocs de succès. */
+.alerte { animation: descendre .35s ease-out both; }
+.succes { animation: pop .5s cubic-bezier(.2, 1.2, .3, 1) both; }
+
+/* Messagerie : chaque bulle arrive en glissant (y compris les nouveaux messages du polling). */
+.msg { animation: surgir .3s ease-out both; }
+
+/* Vérification : le code et la barre de progression se révèlent. */
+.code-verif { animation: pop .45s cubic-bezier(.2, 1.4, .4, 1) .2s both; }
+.progression i.fait { transform-origin: left center; animation: remplir .5s ease-out .3s both; }
+
+/* Pastille de non-lus : petit rebond qui attire l'œil. */
+.pastille { animation: pop .4s cubic-bezier(.2, 1.4, .4, 1) .3s both; }
+
+/* Boutons : léger survol, enfoncement au toucher. */
+.btn { transition: background .15s, border-color .15s, color .15s, transform .15s; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active, .btn-categorie:active, .choix-etoile:active, .recherche button:active { transform: scale(.97); }
+
+/* Cartes : la photo zoome doucement au survol. */
+.carte-image img { transition: scale .4s ease; }
+.carte-annonce:hover .carte-image img, .carte-annonce:focus-within .carte-image img { scale: 1.05; }
+
+/* Onglet « Vendre » : la bulle s'incline quand on la survole ; icônes qui répondent au toucher. */
+.bulle { transition: transform .2s cubic-bezier(.2, 1.4, .4, 1); }
+.onglet-vendre:hover .bulle, .onglet-vendre:focus-visible .bulle { transform: rotate(-8deg) scale(1.08); }
+.onglet .ic { transition: transform .15s; }
+.onglet:active .ic { transform: scale(.88); }
+
+/* Blocs repliés : le contenu se révèle en glissant à l'ouverture. */
+.details-express[open] > *:not(summary), #filtres[open] > *:not(summary) { animation: surgir .28s ease-out both; }
+
+/* Toast PWA : monte du bas de l'écran. */
+.pwa-toast { animation: monte .35s cubic-bezier(.2, .9, .3, 1) both; }
+
+/* Champs invalides (validation navigateur) : secousse courte qui signale l'erreur. */
+@supports selector(:user-invalid) {
+  .champ:user-invalid, .champ-mdp input:user-invalid { border-color: var(--danger); animation: secoue .3s ease-in-out; }
+}
+
+/* État « envoi » : le bouton validé affiche une roue pendant la requête (classe posée par ocabif.js). */
+[data-envoi] { pointer-events: none; opacity: .75; }
+[data-envoi]::after { content: ""; display: inline-block; width: .95em; height: .95em; margin-left: .45rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.15em; animation: tourne .7s linear infinite; }
+.btn[data-envoi]::after { margin-left: 0; }
+
+@keyframes surgir { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes descendre { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes remplir { from { transform: scaleX(0); } }
+@keyframes secoue { 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 3px 0; } }
+@keyframes monte { from { opacity: 0; transform: translateY(16px); } }
+@keyframes tourne { to { rotate: 1turn; } }
