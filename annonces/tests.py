@@ -148,6 +148,23 @@ class SeoTests(TestCase):
     def test_lien_a_propos_dans_le_pied_de_page(self):
         self.assertContains(self.client.get("/"), 'href="/a-propos/"')
 
+    def test_mentions_legales_indexable_avec_hebergeur_et_sitemap(self):
+        r = self.client.get("/mentions-legales/")
+        self.assertContains(r, 'content="index,follow"')
+        self.assertContains(r, "Render")
+        self.assertContains(r, "afletounoudouprince5@gmail.com")
+        self.assertContains(self.client.get("/sitemap.xml"), "/mentions-legales/")
+
+    def test_lien_mentions_legales_dans_le_pied_de_page(self):
+        self.assertContains(self.client.get("/"), 'href="/mentions-legales/"')
+
+    def test_balise_verification_google_absente_sans_variable_et_presente_sinon(self):
+        r = self.client.get("/")
+        self.assertNotContains(r, "google-site-verification")
+        with override_settings(GOOGLE_SITE_VERIFICATION="code-test-123"):
+            r = self.client.get("/")
+            self.assertContains(r, '<meta name="google-site-verification" content="code-test-123">')
+
     def test_pages_privees_noindex_par_en_tete(self):
         self.client.force_login(self.vendeur)
         for url in ("/messages/", "/compte/", "/mes-annonces/"):

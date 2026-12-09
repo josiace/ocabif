@@ -6,6 +6,7 @@
   <title>{% block title %}{{ meta_title|default:SITE_NAME }}{% endblock %}</title>
   <meta name="description" content="{{ meta_description|default:SITE_TAGLINE }}">
   <meta name="robots" content="{{ robots|default:'index,follow' }}">
+  {% if GOOGLE_SITE_VERIFICATION %}<meta name="google-site-verification" content="{{ GOOGLE_SITE_VERIFICATION }}">{% endif %}
   {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
   <meta name="theme-color" content="#1b1f4a">
   <link rel="manifest" href="{% url 'pwa:manifeste' %}">
@@ -92,6 +93,7 @@
         <a href="{% url 'annonces:a_propos' %}">À propos</a>
         <a href="{% url 'annonces:conditions' %}">Conditions d'utilisation</a>
         <a href="{% url 'annonces:confidentialite' %}">Confidentialité</a>
+        <a href="{% url 'annonces:mentions_legales' %}">Mentions légales</a>
         <a href="mailto:{{ CONTACT_EMAIL }}">Contact</a>
         <button class="lien-bouton" type="button" data-installer hidden>Installer l'application</button>
         <label class="devise-choix">Devise

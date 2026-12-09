@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="texte">
+<h1>Mentions légales</h1>
+
+<h2>Éditeur du site</h2>
+<p>Le site {{ SITE_NAME }} ({{ SITE_URL }}) est édité par un porteur de projet indépendant, joignable à l'adresse <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a> et par téléphone ou WhatsApp au {{ CONTACT_TELEPHONE }}. Les questions sur les données personnelles, les signalements et les litiges se font à cette même adresse.</p>
+
+<h2>Hébergement</h2>
+<p>Le site est hébergé par Render (Render.com, Inc.) ; la base de données et les photos sont conservées chez Neon (Neon, Inc.). Ces prestataires peuvent conserver des journaux techniques hors du Mali.</p>
+
+<h2>Rôle de la plateforme</h2>
+<p>Ocabif est un service de mise en relation entre membres pour l'achat et la vente d'objets. Il n'est ni vendeur, ni intermédiaire de paiement : les échanges d'argent et la remise des objets se font directement entre membres, en personne ou par leurs propres moyens. Voir les <a href="{% url 'annonces:conditions' %}">conditions d'utilisation</a>.</p>
+
+<h2>Propriété</h2>
+<p>Le nom Ocabif, les textes du site et son identité visuelle appartiennent à son éditeur. Les annonces et les photos qu'elles contiennent restent la propriété des membres qui les ont publiées, qui garantissent détenir les droits nécessaires.</p>
+</article>
+{% endblock %}

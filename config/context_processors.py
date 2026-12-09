@@ -22,6 +22,7 @@ def site(request):
         "SITE_TAGLINE": settings.SITE_TAGLINE,
         "CONTACT_EMAIL": settings.CONTACT_EMAIL,
         "CONTACT_TELEPHONE": settings.CONTACT_TELEPHONE,
+        "GOOGLE_SITE_VERIFICATION": settings.GOOGLE_SITE_VERIFICATION,
         "OG_IMAGE_DEFAUT": settings.SITE_URL + static("img/og-default.png"),
         "DEMANDE_DUREE_JOURS": settings.DEMANDE_DUREE_JOURS,
         "MAX_PHOTOS": settings.MAX_PHOTOS_PAR_ANNONCE,
