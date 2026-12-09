@@ -530,6 +530,16 @@ FAQ = [
      "Les échanges d'argent et la remise de l'objet se font directement entre membres, en personne ou par leurs "
      "moyens habituels (Mobile Money, etc.). Ocabif ne prélève aucune commission et ne gère pas de paiement en "
      "ligne."),
+    ("Ocabif garde-t-il l'argent des ventes (séquestre, paiement sécurisé) ?",
+     "Non. Ocabif met en relation, mais ne gère pas les paiements et ne conserve aucun argent : il n'y a ni séquestre "
+     "ni protection acheteur par paiement. La protection passe par la vérification des membres et la prudence : "
+     "payez uniquement après avoir vu et vérifié l'objet, de préférence lors d'une remise en main propre dans un "
+     "lieu public."),
+    ("Que fait Ocabif en cas de litige ?",
+     "La messagerie interne garde l'historique de la discussion, qui sert de référence. En cas de problème, signalez "
+     f"l'annonce, le profil ou l'avis : l'équipe examine chaque signalement, peut avertir ou suspendre un compte. "
+     f"Ocabif ne rembourse pas et ne tranche pas les litiges de paiement ; pour les cas sérieux, adressez-vous aux "
+     f"autorités. Écrivez à {settings.CONTACT_EMAIL} pour toute question."),
     ("Comment signaler un problème ou une arnaque ?",
      f"Utilisez le bouton « Signaler » présent sur chaque annonce et chaque profil, ou écrivez à "
      f"{settings.CONTACT_EMAIL}. L'équipe examine chaque signalement et peut avertir ou suspendre un compte."),

@@ -129,6 +129,11 @@ class SeoTests(TestCase):
         self.assertContains(r, "Ocabif ne prend aucune commission")
         self.assertContains(self.client.get("/sitemap.xml"), "/faq/")
 
+    def test_faq_explique_paiement_sans_sequestre_et_litiges(self):
+        r = self.client.get("/faq/")
+        self.assertContains(r, "séquestre")
+        self.assertContains(r, "litige")
+
     def test_llms_txt_donne_le_flux_et_le_telephone(self):
         corps = self.client.get("/llms.txt").content.decode()
         self.assertIn("Flux des nouvelles annonces", corps)
