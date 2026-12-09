@@ -17,7 +17,7 @@
 
 <section><h2>Avis</h2>
   {% for a in avis %}
-    <article class="avis"><p>{{ a.etoiles|etoiles }} <strong>{{ a.auteur.profil.nom_public }}</strong> <span class="discret">· {{ a.vente.annonce.titre }}</span>
+    <article class="avis"><p>{{ a.etoiles|etoiles }} <strong>{{ a.auteur.profil.nom_public }}</strong> <span class="discret">· {{ a.vente.annonce.titre }} · {{ a.date_creation|date:"j F Y" }}</span>
       {% if user.is_authenticated and user.pk != a.auteur_id %}<a class="discret" href="{% url 'comptes:signaler' 'avis' a.pk %}">Signaler</a>{% endif %}</p>
       {% if a.commentaire %}<p>{{ a.commentaire }}</p>{% endif %}</article>
   {% empty %}<p class="discret">Pas encore d'avis publics.</p>{% endfor %}

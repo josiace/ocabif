@@ -33,6 +33,8 @@ SITE_URL = os.environ.get(
 SITE_TAGLINE = "Achetez et vendez neufs et d'occasion, près de chez vous"
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "afletounoudouprince5@gmail.com")
 CONTACT_TELEPHONE = os.environ.get("CONTACT_TELEPHONE", "+223 69 54 93 91")
+# Code du site dans la Google Search Console (balise meta "google-site-verification"), vide par défaut.
+GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

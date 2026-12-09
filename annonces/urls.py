@@ -36,5 +36,6 @@ urlpatterns = [
     path("conditions/", page("pages/conditions.html", "Conditions d'utilisation"), name="conditions"),
     path("a-propos/", page("pages/a-propos.html", "À propos d'Ocabif", "Ocabif : petites annonces d'occasion entre membres vérifiés, au Mali et ailleurs. Inscription gratuite, téléphone et identité confirmés, avis après chaque vente."), name="a_propos"),
     path("confidentialite/", page("pages/confidentialite.html", "Politique de confidentialité"), name="confidentialite"),
+    path("mentions-legales/", page("pages/mentions-legales.html", "Mentions légales", "Éditeur du site Ocabif, hébergeur, contact et rôle de la plateforme."), name="mentions_legales"),
     path("securite/", page("pages/securite.html", "Conseils de sécurité", "Comment acheter et vendre d'occasion en toute sécurité, près de chez vous."), name="securite"),
 ]

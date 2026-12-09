@@ -59,6 +59,7 @@ Tests : `python manage.py test` (125 tests, ~4 s).
 - Annonces vendues : restent en ligne avec bandeau « Vendu » (`SoldOut`), absentes du sitemap.
 - Messagerie, compte, gestion, profils : `X-Robots-Tag: noindex` + `Disallow` dans `robots.txt`.
 - `/sitemap.xml` (pages, catégories, annonces en ligne), polices système, images WebP + `lazy`.
+- Google Search Console : définir `GOOGLE_SITE_VERIFICATION` en production pour ajouter la balise meta de validation sur toutes les pages.
 - Flux Atom `/annonces/flux.xml` (20 dernières annonces), déclaré dans le `<head>` (`rel="alternate"`).
 - JSON-LD `ItemList` sur les pages de liste et de catégorie, `Organization` + `WebSite` sur l'accueil.
 - `/llms.txt` : description du site pour les assistants IA (ChatGPT, Perplexity, Claude…), avec les pages publiques et les catégories. Page « À propos » indexable (listée au sitemap et liée au pied de page). Les crawlers d'IA suivent le groupe `*` de `robots.txt` : pages publiques autorisées, espaces privés interdits.
@@ -75,6 +76,7 @@ Tests : `python manage.py test` (125 tests, ~4 s).
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | SMTP (sinon : console) |
 | `SMS_BACKEND` | Chemin d'une fonction `f(numero, message)` (voir `comptes/sms.py`) |
 | `CONTACT_EMAIL` | Adresse de contact affichée |
+| `GOOGLE_SITE_VERIFICATION` | Code de la balise meta `google-site-verification` pour la Google Search Console (facultatif) |
 
 Commande de démarrage : `gunicorn config.wsgi` ; build : `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate`.
 

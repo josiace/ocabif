@@ -14,6 +14,7 @@ Ocabif permet d'acheter et de vendre des objets neufs et d'occasion — livres, 
 - [À propos d'Ocabif]({{ SITE_URL }}/a-propos/): présentation du projet
 - [Conditions d'utilisation]({{ SITE_URL }}/conditions/)
 - [Politique de confidentialité]({{ SITE_URL }}/confidentialite/)
+- [Mentions légales]({{ SITE_URL }}/mentions-legales/): éditeur, hébergeur et contact
 
 ## Catégories
 
